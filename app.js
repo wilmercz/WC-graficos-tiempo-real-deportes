@@ -17,6 +17,7 @@ import PanelMarcadorBasquet from './modules/panel-marcador-basquet.js';
 import PanelPenales from './modules/panel-penales.js';
 import PanelGol from './modules/panel-gol.js'; // <-- IMPORTANTE: Importar el nuevo panel
 import PanelTercios from './modules/panel-tercios.js';
+import PanelCambio from './modules/panel-cambio.js';
 import PanelPublicidad from './modules/panel-publicidad.js';
 import PanelPortada from './modules/panel-portada.js';
 import PanelTactica from './modules/panel-tactica.js';
@@ -119,6 +120,14 @@ try {
         panelTercios.initialize();
     } catch (error) {
         console.error("⛔ Error fatal iniciando PanelTercios:", error);
+    }
+
+    // Sustitución (entra / sale) para el televidente
+    try {
+        const panelCambio = new PanelCambio(db);
+        panelCambio.initialize();
+    } catch (error) {
+        console.error("⛔ Error iniciando PanelCambio:", error);
     }
 
     // Publicidad (Lowerthirds Ads)

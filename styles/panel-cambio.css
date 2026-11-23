@@ -1,0 +1,141 @@
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * PANEL CAMBIO CSS - Sustitución (abajo a la derecha, misma familia que el tercio)
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Fondo azul radial inclinado con franja naranja, como el tercio. Entra desde la derecha;
+ * las filas ENTRA (verde ▲) y SALE (rojo ▼) aparecen una tras otra.
+ */
+
+#panel-cambio {
+    position: absolute;
+    bottom: 8vh;
+    right: 40px;
+    z-index: 1950; /* sobre la cancha táctica (1900) y el tercio; debajo de la portada (2000) */
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(120%);
+    transition: opacity 0.6s cubic-bezier(0.25, 0.1, 0.25, 1), transform 0.6s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+#panel-cambio.visible {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.cambio-wrapper {
+    font-family: Arial, Helvetica, sans-serif;
+    background: radial-gradient(circle at 30% 50%, #193b77 0%, #0d2247 100%);
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    padding: 10px 34px 12px 26px;
+    transform: skewX(-12deg);
+    position: relative;
+    overflow: hidden;
+    min-width: 340px;
+}
+
+/* Franja naranja a la izquierda (igual que el tercio) */
+.cambio-wrapper::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 100%;
+    background: linear-gradient(to bottom, #ffa93d 0%, #ffdca3 50%, #ffa93d 100%);
+}
+
+/* El contenido va derecho */
+.cambio-cabecera,
+.cambio-fila {
+    transform: skewX(12deg);
+}
+
+.cambio-cabecera {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    white-space: nowrap;
+}
+
+.cambio-escudo {
+    height: 30px;
+    width: auto;
+    object-fit: contain;
+}
+
+.cambio-titulo {
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: #ffa93d;
+}
+
+.cambio-equipo {
+    font-size: 17px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.cambio-minuto {
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffdca3;
+}
+
+.cambio-fila {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    color: #ffffff;
+    white-space: nowrap;
+    opacity: 0;
+    translate: 0 14px;
+}
+
+#panel-cambio.visible .cambio-fila {
+    animation: cambio-fila-entra 0.45s ease-out forwards;
+}
+#panel-cambio.visible .cambio-entra { animation-delay: 0.3s; }
+#panel-cambio.visible .cambio-sale  { animation-delay: 0.55s; }
+
+@keyframes cambio-fila-entra {
+    to { opacity: 1; translate: 0 0; }
+}
+
+.cambio-flecha {
+    width: 22px;
+    font-size: 18px;
+    text-align: center;
+}
+.cambio-entra .cambio-flecha { color: #43d16b; }
+.cambio-sale  .cambio-flecha { color: #ff5252; }
+
+.cambio-numero {
+    min-width: 34px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 18px;
+    font-weight: bold;
+    text-align: center;
+}
+.cambio-entra .cambio-numero { background: #1f8a3f; }
+.cambio-sale  .cambio-numero { background: #a82424; }
+
+.cambio-nombre {
+    font-size: 21px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+.cambio-sale .cambio-nombre {
+    font-weight: normal;
+    color: #d6deea;
+}
