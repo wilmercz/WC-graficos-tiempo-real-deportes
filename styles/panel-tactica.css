@@ -273,6 +273,106 @@
     stroke: none;
 }
 
+/* ---------- CÁMARA VIRTUAL (Fase 35b) ----------
+   Un solo grupo SVG con toda la cancha; el JS cambia su transform y la
+   transición hace el acercamiento (750 ms, curva de salida, igual que Live). */
+.tactica-camara {
+    transform-box: view-box;
+    transform-origin: 0 0;
+    transition: transform 750ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+/* ---------- REACCIÓN DEL LOGO (Fase 35e) ----------
+   Oculta (display:none, sin animaciones corriendo) salvo tras un gol o con REDES. */
+.tactica-promo { display: none; }
+.tactica-promo.mostrar {
+    display: inline;
+    animation: promoEntra 400ms ease-out both;
+}
+.tactica-promo.mostrar.saliendo {
+    animation: promoSale 600ms ease-in-out both;
+}
+@keyframes promoEntra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes promoSale { from { opacity: 1; } to { opacity: 0; } }
+
+/* Ondas: una por latido desde el círculo central (radio 110 → 300), alternando naranja / azul */
+.tactica-promo-onda {
+    fill: none;
+    opacity: 0;
+}
+.tactica-promo.mostrar .tactica-promo-onda {
+    animation: promoOnda 2000ms cubic-bezier(0.33, 1, 0.68, 1) infinite;
+}
+.tactica-promo-onda.onda-naranja { stroke: #FF8A3D; }
+.tactica-promo-onda.onda-azul { stroke: #3D8BFF; }
+.tactica-promo.mostrar .tactica-promo-onda.onda-azul { animation-delay: 1000ms; }
+@keyframes promoOnda {
+    0%   { r: 110px; opacity: 0.78; stroke-width: 9px; }
+    80%  { r: 300px; opacity: 0;    stroke-width: 3px; }
+    100% { r: 300px; opacity: 0;    stroke-width: 3px; }
+}
+
+/* Latido "lub-dub" (golpe fuerte y uno suave) cada segundo: aro central y logo */
+.tactica-promo-aro {
+    fill: none;
+    stroke: #FF8A3D;
+    stroke-width: 5;
+    opacity: 0.6;
+}
+.tactica-promo.mostrar .tactica-promo-aro { animation: promoAro 1000ms linear infinite; }
+@keyframes promoAro {
+    0%, 57%, 100% { stroke-width: 5px; opacity: 0.6; }
+    9%  { stroke-width: 9px; opacity: 1; }
+    22% { stroke-width: 6.5px; opacity: 0.75; }
+    31% { stroke-width: 7.2px; opacity: 0.82; }
+}
+.tactica-promo-latido,
+.tactica-promo-volteo {
+    transform-box: view-box;
+    transform-origin: 800px 450px;
+}
+.tactica-promo.mostrar .tactica-promo-latido { animation: promoLatido 1000ms linear infinite; }
+@keyframes promoLatido {
+    0%, 57%, 100% { transform: scale(1); }
+    9%  { transform: scale(1.07); }
+    22% { transform: scale(1.025); }
+    31% { transform: scale(1.0385); }
+}
+
+/* Volteo UNA vez a YouTube (2.0 s → 2.8 s) y de vuelta al logo, como en Live */
+.tactica-promo.mostrar .tactica-promo-volteo { animation: promoVolteo 2950ms ease-in-out both; }
+@keyframes promoVolteo {
+    0%, 62.71%, 72.88%, 89.83%, 100% { transform: scaleX(1); }
+    67.8%, 94.92% { transform: scaleX(0.02); }
+}
+.tactica-promo-logo { opacity: 0.92; }
+.tactica-promo-youtube { opacity: 0; }
+.tactica-promo.mostrar .tactica-promo-logo { animation: promoCaraLogo 2950ms step-end both; }
+.tactica-promo.mostrar .tactica-promo-youtube { animation: promoCaraYoutube 2950ms step-end both; }
+@keyframes promoCaraLogo { 0% { opacity: 0.92; } 67.8% { opacity: 0; } 94.92%, 100% { opacity: 0.92; } }
+@keyframes promoCaraYoutube { 0% { opacity: 0; } 67.8% { opacity: 1; } 94.92%, 100% { opacity: 0; } }
+.tactica-promo-youtube rect { fill: #FF0000; }
+.tactica-promo-youtube path { fill: #ffffff; stroke: #ffffff; stroke-width: 8; stroke-linejoin: round; }
+
+/* Nombre del canal: discreto, sobre recuadro oscuro con filete naranja */
+.tactica-promo-nombre { opacity: 0; }
+.tactica-promo.mostrar .tactica-promo-nombre { animation: promoNombre 500ms ease-out 250ms both; }
+@keyframes promoNombre {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.tactica-promo-caja { fill: rgba(0, 0, 0, 0.65); }
+.tactica-promo-filete { fill: #FF8A3D; }
+.tactica-promo-texto {
+    fill: #ffffff;
+    font-family: 'Arial Black', 'Arial', sans-serif;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-anchor: middle;
+    dominant-baseline: central;
+}
+
 /* Balón (Fase 35a): sombra en el piso + parche; la estela son dos círculos que
    lo siguen con 45/90 ms de retraso (ver moverBalon) — sin filtros. */
 .tactica-balon,

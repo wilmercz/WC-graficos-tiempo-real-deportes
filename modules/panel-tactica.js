@@ -61,6 +61,15 @@ const FILA_PENALES_EQUIPO2 = Array.from({ length: 10 }, (_, i) => ({ x: 560 + i 
 
 const CENTRO_CANCHA = { x: 800, y: 450 };
 
+// ── Cámara virtual (Fase 35b): acercamiento durante las jugadas; barra, cintillo y avisos quedan fijos ──
+const ZOOM_JUGADA = 1.35;
+const ZOOM_ESQUINA = 1.25;
+
+// ── Reacción del logo (Fase 35e): tras cada gol (ya con la cancha en su lugar) y con el atajo REDES ──
+const CANAL_NOMBRE = 'ARKIMEDES TV';
+const PROMO_GOL_MS = 2900;   // la del gol se quita sola; la de REDES, al apagar REDES
+const VUELTA_GOL_MS = 800;   // vuelta rápida a la formación después del festejo
+
 // Punto penal: a esta distancia del arco HACIA ADENTRO de la cancha (igual que Arki Live)
 const PUNTO_PENAL = 150;
 
@@ -141,6 +150,16 @@ class PanelTactica {
         // Alineación real: null = 4-3-3 de siempre con camisetas sin número.
         // Se lee de la ruta permanente del partido (la misma que usa Arki Live).
         this.plantel = { 1: null, 2: null };
+
+        // Cámara virtual: null = plano general. Se apaga en doble pantalla o con ?sin_camara=1
+        this.enfoque = null;
+        this.camaraHabilitada = true;
+
+        // Reacción del logo: { porRedes } mientras está en pantalla
+        this.promo = null;
+        this.redes = false;
+        this.promoTimer = null;
+        this.promoSalidaTimer = null;
         this.maestraRef = null;
         this.maestraRuta = null;
 
@@ -163,6 +182,8 @@ class PanelTactica {
             console.log('📴 PanelTactica: desactivado en este dispositivo (?ocultar_tactica=1 en la URL)');
             return;
         }
+
+        this.camaraHabilitada = params.get('sin_camara') !== '1';
 
         this.renderBase();
         this.listenServerTime();
@@ -265,6 +286,8 @@ class PanelTactica {
                             <clipPath id="tactica-cam-clip"><path d="${CAMISETA_PATH}"></path></clipPath>
                         </defs>
 
+                        <!-- Cámara virtual: todo lo de la cancha va dentro de este grupo (ver aplicarCamara) -->
+                        <g class="tactica-camara" id="tactica-camara">
                         <!-- Base: césped a rayas -->
                         <rect class="tactica-fondo" x="0" y="0" width="1600" height="980" rx="0" fill="url(#tactica-cesped-cebra)"></rect>
                         <!-- Encima: viñeta oscura sutil para dar profundidad, sin tapar las rayas -->
@@ -290,6 +313,28 @@ class PanelTactica {
                             <rect class="tactica-arco" x="1560" y="410" width="10" height="80"></rect>
                         </g>
 
+                        <!-- Reacción del logo (debajo de los jugadores: no se pierde la jugada) -->
+                        <g class="tactica-promo" id="tactica-promo">
+                            <circle class="tactica-promo-onda onda-naranja" cx="800" cy="450" r="110"></circle>
+                            <circle class="tactica-promo-onda onda-azul" cx="800" cy="450" r="110"></circle>
+                            <circle class="tactica-promo-aro" cx="800" cy="450" r="110"></circle>
+                            <g class="tactica-promo-latido">
+                                <g class="tactica-promo-volteo">
+                                    <image class="tactica-promo-logo" href="${LOGO_MEDIO_URL}"
+                                           x="640" y="335" width="320" height="230" preserveAspectRatio="xMidYMid meet"></image>
+                                    <g class="tactica-promo-youtube">
+                                        <rect x="685" y="369" width="230" height="162" rx="46"></rect>
+                                        <path d="M772,412 L844,450 L772,488 Z"></path>
+                                    </g>
+                                </g>
+                            </g>
+                            <g class="tactica-promo-nombre">
+                                <rect class="tactica-promo-caja" id="tactica-promo-caja" x="620" y="584" width="360" height="44" rx="12"></rect>
+                                <rect class="tactica-promo-filete" id="tactica-promo-filete" x="752" y="624" width="96" height="4" rx="2"></rect>
+                                <text class="tactica-promo-texto" id="tactica-promo-texto" x="800" y="607">${CANAL_NOMBRE}</text>
+                            </g>
+                        </g>
+
                         <!-- Balón: dos "fantasmas" que lo siguen con un retraso corto hacen la estela
                              solo mientras se mueve (quieto quedan tapados debajo del balón) -->
                         <circle class="tactica-balon-estela estela-2" id="tactica-balon-estela2" r="6"></circle>
@@ -302,6 +347,7 @@ class PanelTactica {
 
                         ${this.generarMarkupEquipo(1)}
                         ${this.generarMarkupEquipo(2)}
+                        </g>
                     </svg>
                 </div>
 
@@ -754,6 +800,95 @@ class PanelTactica {
         return null;
     }
 
+    // ============================================================
+    // CÁMARA VIRTUAL (Fase 35b, igual que Arki Live)
+    // ============================================================
+    // Acerca la cancha al punto de la jugada: el punto enfocado se agranda
+    // ×zoom y se corre un 40 % hacia el centro (no queda pegado al borde).
+    // Solo cambia el transform de UN grupo SVG con transición CSS de 750 ms;
+    // barra superior, cintillo, avisos e hinchada (HTML) quedan fijos.
+    enfocar(x, y, zoom = ZOOM_JUGADA) {
+        const e = { x, y, zoom };
+        if (this.enfoque && this.enfoque.x === x && this.enfoque.y === y && this.enfoque.zoom === zoom) return;
+        this.enfoque = e;
+        this.aplicarCamara();
+    }
+
+    soltarEnfoque() {
+        if (!this.enfoque) return;
+        this.enfoque = null;
+        this.aplicarCamara();
+    }
+
+    aplicarCamara() {
+        const g = document.getElementById('tactica-camara');
+        if (!g) return;
+        const e = (this.camaraHabilitada && !this.doblePantalla) ? this.enfoque : null;
+        if (!e) {
+            g.style.transform = 'translate(0px, 0px) scale(1)';
+            return;
+        }
+        const qx = e.x + (CENTRO_CANCHA.x - e.x) * 0.4;
+        const qy = e.y + (490 - e.y) * 0.4; // 490 = centro del viewBox (980 de alto)
+        // Sin pasarse del borde: el césped siempre cubre todo el marco (si no, cerca del arco
+        // aparecía una franja del fondo azul a un costado)
+        const tx = Math.min(0, Math.max(1600 - 1600 * e.zoom, qx - e.x * e.zoom));
+        const ty = Math.min(0, Math.max(980 - 980 * e.zoom, qy - e.y * e.zoom));
+        g.style.transform = `translate(${tx}px, ${ty}px) scale(${e.zoom})`;
+    }
+
+    // ============================================================
+    // REACCIÓN DEL LOGO (Fase 35e, igual que Arki Live)
+    // ============================================================
+    // El logo del centro se aclara y late (con ondas naranja/azul desde el
+    // círculo central), voltea UNA vez a YouTube y vuelve; debajo, el nombre
+    // del canal en un recuadro oscuro. Va debajo de los jugadores.
+    // Todo con animaciones CSS que solo corren mientras se ve.
+    mostrarPromo(porRedes) {
+        const g = document.getElementById('tactica-promo');
+        if (!g) return;
+        if (this.promo) { if (porRedes) this.promo.porRedes = true; return; } // ya está en pantalla
+        this.promo = { porRedes };
+        clearTimeout(this.promoSalidaTimer);
+        g.classList.remove('mostrar', 'saliendo');
+        void g.getBoundingClientRect(); // reinicia las animaciones
+        g.classList.add('mostrar');
+        this.ajustarCajaNombre(); // ya visible: se puede medir el texto
+    }
+
+    /** @param soloGol true = no quita la que puso REDES (la quita REDES al apagarse) */
+    ocultarPromo(soloGol = false) {
+        clearTimeout(this.promoTimer);
+        if (!this.promo || (soloGol && this.promo.porRedes)) return;
+        this.promo = null;
+        const g = document.getElementById('tactica-promo');
+        if (!g) return;
+        g.classList.add('saliendo');
+        this.promoSalidaTimer = setTimeout(() => g.classList.remove('mostrar', 'saliendo'), 600);
+    }
+
+    actualizarRedes(activo) {
+        if (activo === this.redes) return;
+        this.redes = activo;
+        if (activo) this.mostrarPromo(true);
+        else if (this.promo && this.promo.porRedes) this.ocultarPromo();
+    }
+
+    /** El recuadro se ajusta al ancho real del texto (se mide una sola vez al mostrarse) */
+    ajustarCajaNombre() {
+        const t = document.getElementById('tactica-promo-texto');
+        const caja = document.getElementById('tactica-promo-caja');
+        const filete = document.getElementById('tactica-promo-filete');
+        if (!t || !caja || !filete) return;
+        let tw = 0;
+        try { tw = t.getComputedTextLength(); } catch (_) { /* oculto: se usa el valor por defecto */ }
+        if (!(tw > 0)) return;
+        caja.setAttribute('x', 800 - tw / 2 - 22);
+        caja.setAttribute('width', tw + 44);
+        filete.setAttribute('x', 800 - tw * 0.3);
+        filete.setAttribute('width', tw * 0.6);
+    }
+
     listenFirebase() {
         this.partidoRef.on('value', (snapshot) => {
             const data = snapshot.val();
@@ -791,6 +926,7 @@ class PanelTactica {
             if (doblePantalla !== this.doblePantalla) {
                 this.doblePantalla = doblePantalla;
                 if (this.wanderInterval) this.iniciarWander(); // reprograma con el nuevo ritmo
+                this.aplicarCamara(); // en doble pantalla no hay cámara virtual (modo liviano)
             }
 
             // ============================================================
@@ -816,6 +952,9 @@ class PanelTactica {
             // Jugador lesionado: sus compañeros lo rodean, todo se congela
             this.actualizarLesion(1, data.TACTICA_JUGADORLESION1 === true || data.TACTICA_JUGADORLESION1 === 'true');
             this.actualizarLesion(2, data.TACTICA_JUGADORLESION2 === true || data.TACTICA_JUGADORLESION2 === 'true');
+
+            // Atajo REDES: el logo reacciona mientras esté encendido
+            this.actualizarRedes(debeVerse && (data.Mostrar_Redes === true || data.Mostrar_Redes === 'true'));
 
             // Tanda de penales (definición al final del partido)
             const mostrarTandaPenales = data.MARCADOR_PENALES === true || data.MARCADOR_PENALES === 'true';
@@ -1083,6 +1222,7 @@ class PanelTactica {
                 this.encolar(() => this.secuenciaPenalFallo(numEquipoQueTira));
             } else {
                 this.ocultarFlashCentral();
+                this.soltarEnfoque();
                 this.reanudarSiNoHayMasOverrides();
             }
         }
@@ -1098,6 +1238,7 @@ class PanelTactica {
         this.mostrarFlashCentral('FALLÓ EL PENAL', 'corner'); // reutiliza el estilo (amarillo) del córner/fallo
         await this.sleep(1800);
         this.ocultarFlashCentral();
+        this.soltarEnfoque();
 
         this.aplicarPosiciones(1, this.formacionDe(1));
         this.aplicarPosiciones(2, this.formacionDe(2));
@@ -1119,6 +1260,8 @@ class PanelTactica {
             this.moverJugador(numEquipoQueTira, idxPateador, puntoX, CENTRO_CANCHA.y, 1300);
         }
         this.moverBalon(puntoX, CENTRO_CANCHA.y, 1300);
+        this.ocultarPromo(true);
+        this.enfocar((arcoRivalX + puntoX) / 2, CENTRO_CANCHA.y);
         this.mostrarFlashCentral('PENAL', 'penal');
 
         // Tiempo mínimo garantizado: cualquier otra secuencia encolada (ej.
@@ -1330,6 +1473,7 @@ class PanelTactica {
                 this.expulsados = { 1: new Set(), 2: new Set() };
                 this.container.querySelectorAll('.tactica-jugador.expulsado').forEach(j => j.classList.remove('expulsado'));
                 this.ocultarCelebracion();
+                this.ocultarPromo(true);
                 break;
 
             case '1T':
@@ -1481,6 +1625,7 @@ class PanelTactica {
         if (this.estadoCancha === 'BANCA') return;
         this.estadoCancha = 'BANCA';
         this.detenerWander();
+        this.soltarEnfoque();
         this.aplicarPosiciones(1, BANCA_EQUIPO1);
         this.aplicarPosiciones(2, BANCA_EQUIPO2);
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1200);
@@ -1495,11 +1640,11 @@ class PanelTactica {
         this.iniciarWander();
     }
 
-    aplicarPosiciones(numEquipo, formacion, instantaneo = false) {
+    aplicarPosiciones(numEquipo, formacion, instantaneo = false, duracionMs = 1300) {
         formacion.forEach((pos, idx) => {
             if (this.expulsados[numEquipo].has(idx)) return; // se queda donde fue expulsado
             const p = this.transformarCoord(numEquipo, pos);
-            this.moverJugador(numEquipo, idx, p.x, p.y, instantaneo ? 0 : 1300);
+            this.moverJugador(numEquipo, idx, p.x, p.y, instantaneo ? 0 : duracionMs);
         });
     }
 
@@ -1584,6 +1729,8 @@ class PanelTactica {
         const arcoRivalX = this.arcoQueAtaca(numEquipoAnota);
         const signo = this.direccionHaciaCentro(arcoRivalX); // de qué lado se agrupan respecto al arco
         const idxAtacantes = this.atacantes(numEquipoAnota);
+        this.ocultarPromo(true); // otro gol encima de la reacción: primero la jugada
+        this.enfocar(arcoRivalX + signo * 170, CENTRO_CANCHA.y);
 
         // 1) El equipo que anota avanza hacia el arco rival junto con el balón
         this.moverBalon(arcoRivalX, CENTRO_CANCHA.y, 1500);
@@ -1608,12 +1755,20 @@ class PanelTactica {
         grupo.forEach(el => el.classList.remove('celebrando'));
         this.ocultarFlashCentral();
         this.ocultarHinchada();
+        this.soltarEnfoque();
 
-        // 4) Vuelta a la formación normal
-        this.aplicarPosiciones(1, this.formacionDe(1));
-        this.aplicarPosiciones(2, this.formacionDe(2));
-        this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1300);
-        await this.sleep(1300);
+        // 4) Vuelta rápida a la formación (la cámara tarda 750 ms en volver al plano general)
+        this.aplicarPosiciones(1, this.formacionDe(1), false, VUELTA_GOL_MS);
+        this.aplicarPosiciones(2, this.formacionDe(2), false, VUELTA_GOL_MS);
+        this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, VUELTA_GOL_MS);
+        await this.sleep(VUELTA_GOL_MS);
+
+        // 5) Ya con la cancha en su lugar: reacciona el logo del centro (no retiene la cola)
+        if (this.container.classList.contains('visible')) {
+            this.mostrarPromo(false);
+            clearTimeout(this.promoTimer);
+            this.promoTimer = setTimeout(() => this.ocultarPromo(true), PROMO_GOL_MS);
+        }
 
         if (this.estadoCancha === 'JUEGO') this.iniciarWander();
     }
@@ -1642,6 +1797,8 @@ class PanelTactica {
             ? [7, 8, 10].filter(i => i !== idxCobrador && !this.expulsados[numEquipoCobra].has(i))
             : this.atacantes(numEquipoCobra).filter(i => i !== idxCobrador).slice(-3);
 
+        this.enfocar(arcoRivalX + signo * 160, (esquinaY + CENTRO_CANCHA.y) / 2, ZOOM_ESQUINA);
+        this.ocultarPromo(true);
         this.mostrarFlashCentral('TIRO DE ESQUINA', 'corner');
 
         // El cobrador va a la bandera de córner con el balón
@@ -1658,6 +1815,7 @@ class PanelTactica {
         // Centro al área
         this.moverBalon(arcoRivalX + signo * 40, CENTRO_CANCHA.y, 900);
         await this.sleep(1100);
+        this.soltarEnfoque();
 
         // Todo vuelve a la formación
         this.aplicarPosiciones(1, this.formacionDe(1));
@@ -1802,6 +1960,7 @@ class PanelTactica {
         escudoEl.style.display = urlValida ? 'block' : 'none';
 
         this.detenerWander();
+        this.soltarEnfoque();
         el.classList.remove('mostrar');
         void el.offsetWidth; // reinicia las animaciones de capas y textos
         el.classList.add('mostrar');
