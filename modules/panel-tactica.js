@@ -62,6 +62,11 @@ const FILA_PENALES_EQUIPO2 = Array.from({ length: 10 }, (_, i) => ({ x: 560 + i 
 
 const CENTRO_CANCHA = { x: 800, y: 450 };
 
+// Tamaño de las camisetas en la banca (separación 46) y en la fila de la tanda (50):
+// con dorsal miden 80 de ancho y a tamaño normal se encimaban
+const ESCALA_BANCA = 0.55;
+const ESCALA_FILA = 0.6;
+
 // ── Cámara virtual (Fase 35b): acercamiento durante las jugadas; barra, cintillo y avisos quedan fijos ──
 const ZOOM_JUGADA = 1.35;
 const ZOOM_ESQUINA = 1.25;
@@ -674,7 +679,7 @@ class PanelTactica {
                 el.classList.toggle('oculto', oculto);
                 if (oculto) {
                     const b = (eq === 1 ? BANCA_EQUIPO1 : BANCA_EQUIPO2)[idx];
-                    this.moverJugador(eq, idx, b.x, b.y, 0);
+                    this.moverJugador(eq, idx, b.x, b.y, 0, ESCALA_BANCA);
                 }
                 const numero = ficha ? ficha.numero : '';
                 const dorsal = document.getElementById(`tactica-dorsal-t${eq}-${idx}`);
@@ -1379,6 +1384,7 @@ class PanelTactica {
             const estadoEl = document.getElementById('tactica-estado');
             if (estadoEl) {
                 estadoEl.classList.remove('finalizado', 'entretiempo', 'por-jugarse');
+                estadoEl.classList.add('penales'); // letra más chica: si no, los nombres pasan a 2 líneas
                 estadoEl.textContent = 'DEFINICIÓN PENALES';
             }
             this.soltarEnfoque();
@@ -1415,11 +1421,11 @@ class PanelTactica {
         for (let idx = 1; idx <= 10; idx++) {
             if (this.juega(1, idx)) {
                 const pos = this.transformarCoord(1, FILA_PENALES_EQUIPO1[idx - 1]);
-                this.moverJugador(1, idx, pos.x, pos.y, 1400);
+                this.moverJugador(1, idx, pos.x, pos.y, 1400, ESCALA_FILA);
             }
             if (this.juega(2, idx)) {
                 const pos = this.transformarCoord(2, FILA_PENALES_EQUIPO2[idx - 1]);
-                this.moverJugador(2, idx, pos.x, pos.y, 1400);
+                this.moverJugador(2, idx, pos.x, pos.y, 1400, ESCALA_FILA);
             }
         }
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1200);
@@ -1568,7 +1574,7 @@ class PanelTactica {
         if (juegaPateador) {
             const fila = eq === 1 ? FILA_PENALES_EQUIPO1 : FILA_PENALES_EQUIPO2;
             const pos = this.transformarCoord(eq, fila[idx - 1]);
-            this.moverJugador(eq, idx, pos.x, pos.y, 1000);
+            this.moverJugador(eq, idx, pos.x, pos.y, 1000, ESCALA_FILA);
         }
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1000);
         await this.sleep(1000);
@@ -1603,7 +1609,7 @@ class PanelTactica {
         const numeroDeTiempo = data.NumeroDeTiempo;
         const enPausa = data.CRONO_EN_PAUSA === true || data.CRONO_EN_PAUSA === 'true';
 
-        estadoEl.classList.remove('finalizado', 'entretiempo', 'por-jugarse');
+        estadoEl.classList.remove('finalizado', 'entretiempo', 'por-jugarse', 'penales');
 
         switch (numeroDeTiempo) {
             case '0T':
@@ -1643,6 +1649,7 @@ class PanelTactica {
             case '5T':
             case 'PENALES':
                 estadoEl.textContent = 'DEFINICIÓN PENALES';
+                estadoEl.classList.add('penales');
                 this.detenerCronometro();
                 this.pasarABanca();
                 break;
@@ -1784,18 +1791,24 @@ class PanelTactica {
     }
 
     aplicarPosiciones(numEquipo, formacion, instantaneo = false, duracionMs = 1300) {
+        const enBanca = formacion === BANCA_EQUIPO1 || formacion === BANCA_EQUIPO2;
         formacion.forEach((pos, idx) => {
             if (this.expulsados[numEquipo].has(idx)) return; // se queda donde fue expulsado
             const p = this.transformarCoord(numEquipo, pos);
-            this.moverJugador(numEquipo, idx, p.x, p.y, instantaneo ? 0 : duracionMs);
+            this.moverJugador(numEquipo, idx, p.x, p.y, instantaneo ? 0 : duracionMs, enBanca ? ESCALA_BANCA : 1);
         });
     }
 
-    moverJugador(numEquipo, idx, x, y, duracionMs) {
+    /**
+     * @param escala 1 en la cancha; más chica en la banca y en la fila de la tanda, donde las
+     *   camisetas con dorsal (80 de ancho) se enciman con la separación de 46/50 (la transición
+     *   la achica o agranda mientras camina)
+     */
+    moverJugador(numEquipo, idx, x, y, duracionMs, escala = 1) {
         const el = document.getElementById(`tactica-j-t${numEquipo}-${idx}`);
         if (!el) return;
         el.style.transitionDuration = `${duracionMs}ms`;
-        el.style.transform = `translate(${x}px, ${y}px)`;
+        el.style.transform = `translate(${x}px, ${y}px) scale(${escala})`;
     }
 
     moverBalon(x, y, duracionMs) {
@@ -1998,7 +2011,7 @@ class PanelTactica {
         // Camina hacia la banca de su equipo (su mismo slot de banca)
         const banca = numEquipo === 1 ? BANCA_EQUIPO1 : BANCA_EQUIPO2;
         const destino = banca[idx];
-        this.moverJugador(numEquipo, idx, destino.x, destino.y, 2200);
+        this.moverJugador(numEquipo, idx, destino.x, destino.y, 2200, ESCALA_BANCA);
 
         await this.sleep(2200);
     }

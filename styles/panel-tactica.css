@@ -159,6 +159,8 @@
 .tactica-estado-central.entretiempo { color: #ffd166; }
 .tactica-estado-central.finalizado { color: #ff5a5a; }
 .tactica-estado-central.por-jugarse { color: #d9e4ff; }
+/* Tanda: "DEFINICIÓN PENALES" es largo; más chico para que los nombres no pasen a 2 líneas */
+.tactica-estado-central.penales { font-size: 34px; padding: 22px 26px; letter-spacing: 1px; }
 
 /* Contador persistente de tarjetas (no desaparece, a diferencia del flash).
    Ahora vive debajo del nombre del equipo, separado del recuadro de goles. */
