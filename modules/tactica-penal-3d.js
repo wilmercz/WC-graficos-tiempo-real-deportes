@@ -50,6 +50,9 @@ const EASE_OUT = bezier(0, 0, 0.58, 1);
 const EASE_IN = bezier(0.42, 0, 1, 1);
 const EASE_IN_OUT = bezier(0.42, 0, 0.58, 1);
 const lerp = (a, b, f) => a + (b - a) * f;
+function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mezclar(a, b, f) { const ca = rgb(a), cb = rgb(b); return `rgb(${ca.map((v, i) => Math.round(v + (cb[i] - v) * f)).join(',')})`; }
+function luminancia(hex) { const [r, g, b] = rgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /**
@@ -388,69 +391,93 @@ class TacticaPenal3D {
 
     /**
      * Figura de ~1.8 m mirando hacia −z, con los pies en el origen. Articulaciones como grupos
-     * (cadera, hombros, codos, rodillas) para animarla por código. Dorsal en la espalda (+z).
+     * (cadera, hombros, codos, rodillas) para animarla por código. Más detalle que la primera
+     * versión: torso con forma, camiseta con textura (costados, escudo y dorsal pintado en la tela),
+     * cuello y puños, short que sigue a las piernas, medias con banda, botines con suela y cara.
      */
     crearJugador(camiseta, short, dorsal, arquero) {
         const T = this.T;
+        const clara = luminancia(camiseta) > 0.6;
+        const ribete = clara ? '#1A3A6B' : '#ffffff';
         const mat = (color, rough = 0.75) => new T.MeshStandardMaterial({ color, roughness: rough });
-        const mCam = mat(camiseta), mShort = mat(short), mPiel = mat(PIEL, 0.6);
-        const mMedia = mat(arquero ? camiseta : '#ffffff'), mBotin = mat('#111111', 0.4), mPelo = mat('#1E1610', 0.9);
+        const mCam = new T.MeshStandardMaterial({ map: this.texturaCamiseta(camiseta, ribete, dorsal, clara), roughness: 0.82, side: T.DoubleSide });
+        const mManga = mat(mezclar(camiseta, '#000000', 0.04), 0.82), mRibete = mat(ribete, 0.7);
+        const mShort = mat(short, 0.78), mFranja = mat(camiseta, 0.8);
+        const mPiel = mat(PIEL, 0.55), mPielOsc = mat('#A9744A', 0.6);
+        const mMedia = mat(arquero ? camiseta : '#f2f2f2', 0.85), mBanda = mat(arquero ? '#ffffff' : camiseta, 0.8);
+        const mBotin = mat('#151515', 0.35), mSuela = mat('#e6e6e6', 0.6), mPelo = mat('#1E1610', 0.95), mOjo = mat('#0d0d0d', 0.25);
         const malla = (geo, m, x = 0, y = 0, z = 0) => {
             const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o;
         };
         const raiz = new T.Group();
         const cuerpo = new T.Group(); cuerpo.position.y = 0.95; raiz.add(cuerpo); // cadera
 
-        // Torso y short
+        // ── Torso: perfil girado (cintura angosta, pecho y espalda más anchos, hombros redondeados) ──
         const torso = new T.Group(); cuerpo.add(torso);
-        const pecho = malla(new T.CapsuleGeometry(0.17, 0.30, 6, 16), mCam, 0, 0.33, 0);
-        pecho.scale.set(1.35, 1, 0.78); torso.add(pecho);
-        const shortM = malla(new T.CylinderGeometry(0.2, 0.22, 0.26, 16), mShort, 0, -0.02, 0);
-        shortM.scale.z = 0.75; cuerpo.add(shortM);
-        // Cuello y cabeza
-        torso.add(malla(new T.CylinderGeometry(0.05, 0.06, 0.1, 10), mPiel, 0, 0.68, 0));
-        const cabeza = new T.Group(); cabeza.position.y = 0.82; torso.add(cabeza);
-        cabeza.add(malla(new T.SphereGeometry(0.115, 20, 16), mPiel));
-        const pelo = malla(new T.SphereGeometry(0.122, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), mPelo, 0, 0.012, 0.012);
-        cabeza.add(pelo);
+        const perfil = [[0, 0.02], [0.158, 0.02], [0.163, 0.1], [0.155, 0.2], [0.168, 0.32], [0.188, 0.43], [0.186, 0.5], [0.155, 0.565], [0.085, 0.6], [0, 0.605]]
+            .map(([r, y]) => new T.Vector2(r, y));
+        // phiStart = π: la costura de la textura queda adelante (bajo el cuello) y el centro (u = 0.5) en la espalda
+        const pecho = malla(new T.LatheGeometry(perfil, 36, Math.PI, Math.PI * 2), mCam);
+        pecho.scale.set(1.3, 1, 0.74); torso.add(pecho);
+        const cuello = malla(new T.TorusGeometry(0.068, 0.016, 8, 24), mRibete, 0, 0.592, 0);
+        cuello.rotation.x = Math.PI / 2; cuello.scale.set(1, 0.85, 1); torso.add(cuello);
+        torso.add(malla(new T.CylinderGeometry(0.05, 0.056, 0.12, 12), mPielOsc, 0, 0.64, 0));
 
-        // Dorsal en la espalda
-        if (dorsal) {
-            const tx = this.textura(256, 256, (c, w, h) => {
-                c.font = `900 ${dorsal.length >= 3 ? 120 : 170}px 'Arial Black', Arial, sans-serif`;
-                c.textAlign = 'center'; c.textBaseline = 'middle';
-                const clara = camiseta === EQUIPO1 || camiseta === EQUIPO2;
-                c.lineJoin = 'round'; c.lineWidth = 14;
-                c.strokeStyle = clara ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
-                c.strokeText(dorsal, w / 2, h / 2 + 8);
-                c.fillStyle = clara ? '#0B1C3D' : '#ffffff';
-                c.fillText(dorsal, w / 2, h / 2 + 8);
-            });
-            const num = new T.Mesh(new T.PlaneGeometry(0.3, 0.3), new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: 0.8 }));
-            num.position.set(0, 0.38, 0.135);
-            torso.add(num);
-        }
+        // ── Cabeza: cráneo, mentón, orejas, nariz, ojos, cejas y pelo ──
+        const cabeza = new T.Group(); cabeza.position.y = 0.8; torso.add(cabeza);
+        const craneo = malla(new T.SphereGeometry(0.112, 24, 18), mPiel); craneo.scale.set(0.93, 1.05, 1); cabeza.add(craneo);
+        const menton = malla(new T.SphereGeometry(0.075, 16, 12), mPiel, 0, -0.055, -0.03); menton.scale.set(1, 0.85, 1); cabeza.add(menton);
+        [-1, 1].forEach(l => {
+            const oreja = malla(new T.SphereGeometry(0.026, 10, 8), mPiel, l * 0.102, 0, 0.005); oreja.scale.set(0.5, 1, 0.8); cabeza.add(oreja);
+            cabeza.add(malla(new T.SphereGeometry(0.013, 10, 8), mOjo, l * 0.037, 0.016, -0.1));
+            const ceja = malla(new T.BoxGeometry(0.036, 0.008, 0.012), mPelo, l * 0.037, 0.043, -0.102); ceja.rotation.z = -l * 0.12; cabeza.add(ceja);
+        });
+        const nariz = malla(new T.ConeGeometry(0.016, 0.045, 8), mPielOsc, 0, -0.008, -0.112); nariz.rotation.x = -Math.PI / 2; cabeza.add(nariz);
+        const pelo = malla(new T.SphereGeometry(0.121, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), mPelo, 0, 0.01, 0.008);
+        pelo.scale.set(0.96, 1.08, 1.04); cabeza.add(pelo);
+        const nuca = malla(new T.SphereGeometry(0.116, 20, 12, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.3, Math.PI * 0.45), mPelo, 0, 0.005, 0.01);
+        nuca.rotation.y = Math.PI; nuca.scale.set(0.95, 1.05, 1.02); cabeza.add(nuca); // cubre la nuca (se ve desde atrás)
 
-        // Brazos: hombro → (manga + brazo) → codo → antebrazo → mano/guante
+        // ── Brazos: hombro redondo → manga con puño → brazo → codo → antebrazo → mano / guante ──
         const brazo = (lado) => {
-            const hombro = new T.Group(); hombro.position.set(lado * 0.25, 0.55, 0); torso.add(hombro);
-            hombro.add(malla(new T.CylinderGeometry(0.062, 0.058, 0.16, 10), mCam, 0, -0.07, 0)); // manga
-            hombro.add(malla(new T.CylinderGeometry(0.048, 0.045, 0.30, 10), arquero ? mCam : mPiel, 0, -0.15, 0));
+            const hombro = new T.Group(); hombro.position.set(lado * 0.225, 0.52, 0); torso.add(hombro);
+            hombro.add(malla(new T.SphereGeometry(0.066, 16, 12), mManga));
+            hombro.add(malla(new T.CylinderGeometry(0.066, 0.06, 0.17, 14), mManga, 0, -0.085, 0));
+            const puno = malla(new T.TorusGeometry(0.059, 0.01, 6, 18), mRibete, 0, -0.168, 0); puno.rotation.x = Math.PI / 2; hombro.add(puno);
+            hombro.add(malla(new T.CylinderGeometry(0.05, 0.044, 0.3, 12), arquero ? mManga : mPiel, 0, -0.15, 0));
             const codo = new T.Group(); codo.position.y = -0.3; hombro.add(codo);
-            codo.add(malla(new T.CylinderGeometry(0.043, 0.038, 0.27, 10), arquero ? mCam : mPiel, 0, -0.135, 0));
-            const mano = arquero
-                ? malla(new T.BoxGeometry(0.11, 0.13, 0.06), mat('#ffffff', 0.5), 0, -0.3, 0)
-                : malla(new T.SphereGeometry(0.045, 10, 8), mPiel, 0, -0.29, 0);
-            codo.add(mano);
+            codo.add(malla(new T.SphereGeometry(0.045, 12, 10), arquero ? mManga : mPiel));
+            codo.add(malla(new T.CylinderGeometry(0.043, 0.034, 0.26, 12), arquero ? mManga : mPiel, 0, -0.13, 0));
+            if (arquero) { // guante grande con puño
+                codo.add(malla(new T.CylinderGeometry(0.05, 0.05, 0.06, 12), mat('#22C55E', 0.5), 0, -0.27, 0));
+                const guante = malla(new T.BoxGeometry(0.115, 0.15, 0.065), mat('#ffffff', 0.5), 0, -0.36, 0);
+                codo.add(guante);
+                codo.add(malla(new T.CapsuleGeometry(0.022, 0.05, 4, 8), mat('#ffffff', 0.5), -lado * 0.065, -0.34, -0.01));
+            } else { // mano: palma + pulgar
+                codo.add(malla(new T.BoxGeometry(0.06, 0.085, 0.032), mPiel, 0, -0.305, 0));
+                const pulgar = malla(new T.CapsuleGeometry(0.012, 0.03, 4, 8), mPiel, -lado * 0.034, -0.29, -0.008);
+                pulgar.rotation.z = lado * 0.5; codo.add(pulgar);
+            }
             return { hombro, codo };
         };
-        // Piernas: cadera → muslo → rodilla → pierna con media → botín
+        // ── Short (cintura) y piernas: pernera que sigue al muslo → muslo → rodilla → media con banda → botín ──
+        const cintura = malla(new T.CylinderGeometry(0.205, 0.215, 0.12, 20), mShort, 0, 0.02, 0); cintura.scale.z = 0.74; cuerpo.add(cintura);
         const pierna = (lado) => {
-            const cadera = new T.Group(); cadera.position.set(lado * 0.11, -0.06, 0); cuerpo.add(cadera);
-            cadera.add(malla(new T.CylinderGeometry(0.075, 0.06, 0.44, 12), mPiel, 0, -0.22, 0));
+            const cadera = new T.Group(); cadera.position.set(lado * 0.105, -0.04, 0); cuerpo.add(cadera);
+            cadera.add(malla(new T.CylinderGeometry(0.108, 0.118, 0.22, 16), mShort, 0, -0.08, 0));
+            const ruedo = malla(new T.TorusGeometry(0.117, 0.009, 6, 20), mFranja, 0, -0.185, 0); // ribete del short
+            ruedo.rotation.x = Math.PI / 2; cadera.add(ruedo);
+            cadera.add(malla(new T.CapsuleGeometry(0.068, 0.28, 4, 12), mPiel, 0, -0.24, 0));
             const rodilla = new T.Group(); rodilla.position.y = -0.44; cadera.add(rodilla);
-            rodilla.add(malla(new T.CylinderGeometry(0.058, 0.045, 0.40, 12), mMedia, 0, -0.2, 0));
-            rodilla.add(malla(new T.BoxGeometry(0.1, 0.07, 0.24), mBotin, 0, -0.43, -0.04));
+            rodilla.add(malla(new T.SphereGeometry(0.056, 12, 10), mPiel));
+            rodilla.add(malla(new T.CylinderGeometry(0.058, 0.045, 0.16, 12), mPiel, 0, -0.07, 0)); // pantorrilla
+            rodilla.add(malla(new T.CylinderGeometry(0.057, 0.043, 0.28, 12), mMedia, 0, -0.24, 0));
+            const banda = malla(new T.TorusGeometry(0.056, 0.01, 6, 16), mBanda, 0, -0.12, 0); banda.rotation.x = Math.PI / 2; rodilla.add(banda);
+            // Botín: capellada redondeada + suela clara + franja
+            const pie = new T.Group(); pie.position.set(0, -0.415, -0.035); rodilla.add(pie);
+            const capellada = malla(new T.CapsuleGeometry(0.044, 0.15, 4, 12), mBotin); capellada.rotation.x = Math.PI / 2; capellada.scale.set(1.1, 1, 0.85); pie.add(capellada);
+            pie.add(malla(new T.BoxGeometry(0.095, 0.018, 0.25), mSuela, 0, -0.038, 0));
+            pie.add(malla(new T.BoxGeometry(0.004, 0.022, 0.12), mat('#ffffff', 0.5), lado * 0.049, 0, 0.01));
             return { cadera, rodilla };
         };
         return {
@@ -459,11 +486,48 @@ class TacticaPenal3D {
         };
     }
 
+    /** Tela de la camiseta: degradado, costados más oscuros, ruedo, escudo y el dorsal en la espalda */
+    texturaCamiseta(camiseta, ribete, dorsal, clara) {
+        return this.textura(512, 512, (c, w, h) => {
+            const g = c.createLinearGradient(0, 0, 0, h);
+            g.addColorStop(0, mezclar(camiseta, '#ffffff', 0.08)); g.addColorStop(1, mezclar(camiseta, '#000000', 0.14));
+            c.fillStyle = g; c.fillRect(0, 0, w, h);
+            // Costados (u = 0.25 y 0.75) más oscuros, con borde suave
+            [0.25, 0.75].forEach(u => {
+                const gx = c.createLinearGradient(u * w - 40, 0, u * w + 40, 0);
+                gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(0.5, 'rgba(0,0,0,0.2)'); gx.addColorStop(1, 'rgba(0,0,0,0)');
+                c.fillStyle = gx; c.fillRect(u * w - 40, 0, 80, h);
+            });
+            // Pliegues sutiles de la tela
+            c.strokeStyle = 'rgba(0,0,0,0.06)'; c.lineWidth = 3;
+            for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(60 + i * 60, h); c.quadraticCurveTo(80 + i * 60, h * 0.6, 50 + i * 62, h * 0.35); c.stroke(); }
+            // Ruedo
+            c.fillStyle = ribete; c.globalAlpha = 0.85; c.fillRect(0, h - 10, w, 10); c.globalAlpha = 1;
+            // Escudo genérico en el pecho (adelante: cerca de u = 0.92)
+            c.fillStyle = ribete;
+            c.beginPath(); c.moveTo(470, 120); c.lineTo(490, 126); c.lineTo(488, 150); c.lineTo(470, 162); c.lineTo(452, 150); c.lineTo(450, 126); c.closePath(); c.fill();
+            // Dorsal en la espalda (u = 0.5), angosto para que no se deforme en la curva
+            if (dorsal) {
+                c.save();
+                c.translate(w / 2, h * 0.37);
+                c.scale(0.55, 1);
+                c.font = `900 ${dorsal.length >= 3 ? 120 : 150}px 'Arial Black', Arial, sans-serif`;
+                c.textAlign = 'center'; c.textBaseline = 'middle';
+                c.lineJoin = 'round'; c.lineWidth = 14;
+                c.strokeStyle = clara ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.6)';
+                c.strokeText(dorsal, 0, 0);
+                c.fillStyle = clara ? '#0B1C3D' : '#ffffff';
+                c.fillText(dorsal, 0, 0);
+                c.restore();
+            }
+        });
+    }
+
     /** Postura neutra (todas las articulaciones a cero) */
     neutra(j) {
         [j.brazoI, j.brazoD].forEach(b => { b.hombro.rotation.set(0, 0, 0); b.codo.rotation.set(0, 0, 0); });
         [j.piernaI, j.piernaD].forEach(p => { p.cadera.rotation.set(0, 0, 0); p.rodilla.rotation.set(0, 0, 0); });
-        j.cuerpo.rotation.set(0, 0, 0); j.torso.rotation.set(0, 0, 0);
+        j.cuerpo.rotation.set(0, 0, 0); j.torso.rotation.set(0, 0, 0); j.cabeza.rotation.set(0, 0, 0);
         j.cuerpo.position.y = 0.95;
     }
 
@@ -488,6 +552,9 @@ class TacticaPenal3D {
             P.brazoI.hombro.rotation.x = -0.7 * f; P.brazoD.hombro.rotation.x = 0.7 * f;
             P.brazoI.codo.rotation.x = 0.9; P.brazoD.codo.rotation.x = 0.9;
             P.torso.rotation.x = 0.18;
+            P.cuerpo.rotation.y = 0.12 * f;      // la cadera gira con cada paso
+            P.torso.rotation.y = -0.22 * f;      // y el torso contrarresta
+            P.cabeza.rotation.y = 0.1 * f;
             P.cuerpo.position.y = 0.95 + 0.05 * Math.abs(f);
         }
         if (t >= T.PATEA - 120 && t < T.RESULTADO + 300) { // remate con la derecha
@@ -496,8 +563,12 @@ class TacticaPenal3D {
             P.piernaD.cadera.rotation.x = lerp(-0.9, 1.35, EASE_OUT(clamp((k - 0.2) / 0.8, 0, 1))) * (k < 0.2 ? atras : 1);
             P.piernaD.rodilla.rotation.x = -1.2 * atras;
             P.piernaI.rodilla.rotation.x = -0.25;
-            P.brazoI.hombro.rotation.z = -1.1; P.brazoD.hombro.rotation.z = 0.6;
-            P.torso.rotation.x = -0.12;
+            P.brazoI.hombro.rotation.z = -1.25; P.brazoD.hombro.rotation.z = 0.5;   // brazos para equilibrar
+            P.brazoI.hombro.rotation.x = -0.4; P.brazoD.hombro.rotation.x = 0.5;
+            P.brazoI.codo.rotation.x = 0.5;
+            P.torso.rotation.x = -0.2 * atras - 0.08;                             // se echa hacia atrás al rematar
+            P.torso.rotation.y = 0.25 * (1 - atras);
+            P.cuerpo.rotation.z = 0.08;
         }
         if (t > T.RESULTADO + 150) {
             this.neutra(P);
