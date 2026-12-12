@@ -1389,7 +1389,11 @@ class PanelTactica {
             }
             this.soltarEnfoque();
             this.ubicarFormacionPenales();
-            this.prevSerie = { 1: {}, 2: {} }; // nueva tanda: reinicia el cache de tiros ya vistos
+            // Los tiros que YA estaban al encenderse no se animan (al recargar la página con la tanda
+            // en curso se repetían todos); solo se animan los que lleguen desde ahora.
+            this.prevSerie = { 1: {}, 2: {} };
+            [1, 2].forEach(eq => this.serieResuelta(eq === 1 ? data.PENALES_SERIE1 : data.PENALES_SERIE2)
+                .forEach((v, i) => { this.prevSerie[eq][i] = v === 1; }));
         } else if (!activa && yaEstaba) {
             this.vistaPenal?.detener();
             this.ocultarFlashCentral();
