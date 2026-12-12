@@ -273,6 +273,63 @@
     stroke: none;
 }
 
+/* ---------- TANDA DE PENALES (Fase 35h) ---------- */
+/* Fila de tiros bajo el nombre (reemplaza a las tarjetas mientras dura la tanda) */
+.tactica-tanda-fila {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    margin-top: 8px;
+}
+.tanda-tiro {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    position: relative;
+}
+.tanda-tiro.gol { background: #22C55E; }
+.tanda-tiro.fallo { background: #EF4444; }
+.tanda-tiro.fallo::before,
+.tanda-tiro.fallo::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    height: 2.4px;
+    border-radius: 2px;
+    background: #fff;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.tanda-tiro.fallo::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.tanda-tiro.pendiente { border: 2px solid rgba(255, 255, 255, 0.55); }
+.tanda-conteo {
+    margin-left: 5px;
+    color: #FFD166;
+    font-size: 22px;
+    font-weight: 900;
+    text-shadow: 1px 1px 1.5px rgba(0, 0, 0, 0.4);
+}
+
+/* Primera persona: canvas exactamente encima del SVG de la cancha (mismas reglas
+   de tamaño y posición), por debajo de la hinchada (4) y del aviso central (5) */
+.tactica-penal-canvas {
+    position: absolute;
+    top: 4%;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 84%;
+    aspect-ratio: 1600 / 980;
+    width: auto;
+    border: 6px solid rgba(255, 255, 255, 0.28); /* igual que .tactica-svg (content-box) */
+    border-radius: 8px;
+    z-index: 3;
+    display: none;
+    pointer-events: none;
+}
+.tactica-penal-canvas.visible { display: block; }
+
 /* ---------- CÁMARA VIRTUAL (Fase 35b) ----------
    Un solo grupo SVG con toda la cancha; el JS cambia su transform y la
    transición hace el acercamiento (750 ms, curva de salida, igual que Live). */

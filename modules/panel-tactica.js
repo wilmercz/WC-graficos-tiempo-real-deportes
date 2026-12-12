@@ -1,4 +1,5 @@
 import { clasificarAlineacion, LOGO_MEDIO_URL } from './alineacion-utils.js';
+import { TacticaPenalVista, PenalTiempos, ResultadoTiro } from './tactica-penal-vista.js';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -184,8 +185,12 @@ class PanelTactica {
         }
 
         this.camaraHabilitada = params.get('sin_camara') !== '1';
+        // Tanda de penales en primera persona: encendida (como el switch de Live por defecto);
+        // ?sin_penal1p=1 la apaga en ese equipo (el tiro se ve con suspenso en la vista de arriba)
+        this.primeraPersona = params.get('sin_penal1p') !== '1';
 
         this.renderBase();
+        this.vistaPenal = new TacticaPenalVista(document.getElementById('tactica-penal-canvas'), CANAL_NOMBRE);
         this.listenServerTime();
         this.listenFirebase();
         this.listenAlineaciones();
@@ -206,6 +211,7 @@ class PanelTactica {
                         <div class="tactica-equipo-textos">
                             <span class="tactica-nombre" id="tactica-equipo1">EQUIPO 1</span>
                             <span class="tactica-tarjetas-persist" id="tactica-tarjetas-persist1"></span>
+                            <span class="tactica-tanda-fila" id="tactica-tanda-fila1"></span>
                         </div>
                         <div class="tactica-goles-box">
                             <span class="tactica-goles" id="tactica-goles1">0</span>
@@ -223,6 +229,7 @@ class PanelTactica {
                         <div class="tactica-equipo-textos">
                             <span class="tactica-nombre" id="tactica-equipo2">EQUIPO 2</span>
                             <span class="tactica-tarjetas-persist" id="tactica-tarjetas-persist2"></span>
+                            <span class="tactica-tanda-fila" id="tactica-tanda-fila2"></span>
                         </div>
                         <div class="tactica-goles-box">
                             <span class="tactica-goles" id="tactica-goles2">0</span>
@@ -349,6 +356,9 @@ class PanelTactica {
                         ${this.generarMarkupEquipo(2)}
                         </g>
                     </svg>
+
+                    <!-- Tanda de penales en primera persona (solo se dibuja durante el tiro) -->
+                    <canvas class="tactica-penal-canvas" id="tactica-penal-canvas"></canvas>
                 </div>
 
                 <!-- Franja inferior en 3 columnas: logo permanente | estadio/lugar | logos rotativos -->
@@ -1009,9 +1019,13 @@ class PanelTactica {
         // Estadio + Lugar (cintillo en la parte inferior de la cancha)
         this.actualizarSede(data);
 
-        // Tarjetas acumuladas (no desaparecen, a diferencia del flash momentáneo)
-        this.actualizarTarjetasPersistentes(1, data.TAMARILLAS1, data.TROJAS1);
-        this.actualizarTarjetasPersistentes(2, data.TAMARILLAS2, data.TROJAS2);
+        // Tarjetas acumuladas (no desaparecen, a diferencia del flash momentáneo).
+        // En la tanda de penales esa fila se cambia por la fila de tiros (como en Live).
+        const tanda = data.MARCADOR_PENALES === true || data.MARCADOR_PENALES === 'true';
+        this.actualizarTarjetasPersistentes(1, tanda ? 0 : data.TAMARILLAS1, tanda ? 0 : data.TROJAS1);
+        this.actualizarTarjetasPersistentes(2, tanda ? 0 : data.TAMARILLAS2, tanda ? 0 : data.TROJAS2);
+        this.actualizarFilaTanda(1, tanda ? data.PENALES_SERIE1 : null, data.PENALES1);
+        this.actualizarFilaTanda(2, tanda ? data.PENALES_SERIE2 : null, data.PENALES2);
 
         // ============================================================
         // PENDIENTE (futuro): mismo mecanismo que en panel-portada.js.
@@ -1057,6 +1071,41 @@ class PanelTactica {
 
         el.innerHTML = html;
         el.style.display = html ? 'inline-flex' : 'none';
+    }
+
+    /**
+     * Fila de tiros de la tanda bajo el nombre: ● verde gol, ● rojo con ✕ fallo, ○ pendiente;
+     * mínimo 5, en muerte súbita los últimos 7; al final el conteo "(n)" en dorado.
+     */
+    actualizarFilaTanda(numEquipo, serie, penales) {
+        const el = document.getElementById(`tactica-tanda-fila${numEquipo}`);
+        if (!el) return;
+        if (serie == null) { el.innerHTML = ''; el.style.display = 'none'; return; }
+        const tirados = this.serieResuelta(serie);
+        const total = Math.max(5, tirados.length + (tirados.length >= 5 ? 1 : 0));
+        const desde = Math.max(0, total - 7);
+        let html = '';
+        for (let i = desde; i < total; i++) {
+            const v = tirados[i];
+            html += v === 1 ? '<span class="tanda-tiro gol"></span>'
+                : v === 0 ? '<span class="tanda-tiro fallo"></span>'
+                : '<span class="tanda-tiro pendiente"></span>';
+        }
+        html += `<span class="tanda-conteo">(${Number(penales) || 0})</span>`;
+        el.innerHTML = html;
+        el.style.display = 'inline-flex';
+    }
+
+    /** Tiros ya resueltos, en orden (1 gol / 0 fallo), hasta el primer pendiente */
+    serieResuelta(serie) {
+        const r = [];
+        for (let i = 0; i < 30; i++) {
+            const v = Array.isArray(serie) ? serie[i] : (serie ? (serie[i] ?? serie[String(i)]) : undefined);
+            if (v === 1 || v === '1' || v === true) r.push(1);
+            else if (v === 0 || v === '0' || v === false) r.push(0);
+            else break;
+        }
+        return r;
     }
 
     toggleEscudo(imgId, url) {
@@ -1325,18 +1374,28 @@ class PanelTactica {
 
         if (activa && !yaEstaba) {
             this.detenerWander();
+            // corregido (igual que Live): el reloj se detiene y dice DEFINICIÓN PENALES; antes seguía corriendo
+            this.detenerCronometro();
+            const estadoEl = document.getElementById('tactica-estado');
+            if (estadoEl) {
+                estadoEl.classList.remove('finalizado', 'entretiempo', 'por-jugarse');
+                estadoEl.textContent = 'DEFINICIÓN PENALES';
+            }
+            this.soltarEnfoque();
             this.ubicarFormacionPenales();
             this.prevSerie = { 1: {}, 2: {} }; // nueva tanda: reinicia el cache de tiros ya vistos
         } else if (!activa && yaEstaba) {
+            this.vistaPenal?.detener();
             this.ocultarFlashCentral();
+            this.soltarEnfoque();
             this.reanudarSiNoHayMasOverrides();
             return;
         }
 
         if (!activa) return;
 
-        this.detectarNuevoTiro(1, data.PENALES_SERIE1);
-        this.detectarNuevoTiro(2, data.PENALES_SERIE2);
+        this.detectarNuevoTiro(1, data.PENALES_SERIE1, data);
+        this.detectarNuevoTiro(2, data.PENALES_SERIE2, data);
 
         // Solo reubicamos al pateador actual si no hay una animación de tiro
         // en curso (this.secuenciaActiva la maneja la cola encolar/procesarCola)
@@ -1397,7 +1456,7 @@ class PanelTactica {
     }
 
     /** Compara la serie nueva contra el cache y encola la animación de cada tiro recién resuelto */
-    detectarNuevoTiro(numEquipo, serieActual) {
+    detectarNuevoTiro(numEquipo, serieActual, data) {
         if (!serieActual) return;
 
         const cacheNuevo = {};
@@ -1410,43 +1469,127 @@ class PanelTactica {
                 cacheNuevo[i] = esGol;
                 if (this.prevSerie[numEquipo][i] === undefined) {
                     const idxPateador = i + 1;
-                    this.encolar(() => this.secuenciaTiroPenal(numEquipo, idxPateador, esGol));
+                    const gana = this.ganadorTrasTiro(data, numEquipo, i + 1);
+                    this.encolar(() => this.secuenciaTiroPenal(numEquipo, idxPateador, esGol, gana));
                 }
             }
         }
         this.prevSerie[numEquipo] = cacheNuevo;
     }
 
-    /** Animación de UN tiro: balón al fondo de la red (gol) o se queda en el arco (fallo) */
-    async secuenciaTiroPenal(numEquipoQueTira, idxPateador, esGol) {
-        const arcoRivalX = this.arcoQueAtaca(numEquipoQueTira);
-        const signo = this.direccionHaciaCentro(arcoRivalX);
+    /**
+     * ¿Este tiro (el n-ésimo del equipo eq) decidió la tanda? Igual que ganadorTrasTiro() en Kotlin:
+     * el rival, según quién inició, llevaba n−1 o n tiros. En los primeros 5 decide si el otro ya no
+     * alcanza; en muerte súbita, con los mismos tiros, gana quien quede arriba.
+     * @return equipo ganador (1/2) o null
+     */
+    ganadorTrasTiro(data, eq, n) {
+        const propia = this.serieResuelta(eq === 1 ? data.PENALES_SERIE1 : data.PENALES_SERIE2).slice(0, n);
+        const nRival = Number(data.PENALES_INICIA) === eq ? n - 1 : n;
+        const rival = this.serieResuelta(eq === 1 ? data.PENALES_SERIE2 : data.PENALES_SERIE1).slice(0, nRival);
+        if (rival.length < nRival) return null; // el rival no pateó todavía lo que le tocaba
+        const gP = propia.filter(v => v === 1).length;
+        const gR = rival.filter(v => v === 1).length;
+        let ganaEq;
+        if (n <= 5 && nRival <= 5) {
+            if (gP > gR + (5 - nRival)) ganaEq = true;
+            else if (gR > gP + (5 - n)) ganaEq = false;
+            else return null;
+        } else if (n === nRival && gP !== gR) ganaEq = gP > gR;
+        else return null;
+        return ganaEq ? eq : 3 - eq;
+    }
 
-        if (esGol) {
-            // El balón entra hasta el fondo de la red
-            this.moverBalon(arcoRivalX, CENTRO_CANCHA.y, 700);
-            this.mostrarFlashCentral('¡GOL!', 'gol');
+    textoGana(eq) {
+        const d = this.currentData || {};
+        const n = String((eq === 1 ? d.EQUIPO1 : d.EQUIPO2) || '').trim().toUpperCase();
+        return n ? `¡GANA ${n}!` : `¡GANA EQUIPO ${eq}!`;
+    }
 
-            const el = document.getElementById(`tactica-j-t${numEquipoQueTira}-${idxPateador}`);
-            if (el) el.classList.add('celebrando');
-            await this.sleep(1500);
-            if (el) el.classList.remove('celebrando');
+    /**
+     * Tiro de la tanda con suspenso (Fase 35h, igual que Live): el pateador toma distancia, pausa,
+     * corre y dispara; el arquero rival se tira. El marcador solo dice gol o fallo: el lado del tiro,
+     * el del arquero y si el fallo fue atajada o afuera se sortean. Con la primera persona el tiro se
+     * ve desde detrás del pateador; la vista de arriba se acomoda igual por debajo.
+     */
+    async secuenciaTiroPenal(eq, idx, esGol, gana = null) {
+        const arco = this.arcoQueAtaca(eq);
+        const signo = this.direccionHaciaCentro(arco);
+        const puntoX = arco + signo * PUNTO_PENAL;
+        const rival = 3 - eq;
+        const juegaPateador = idx >= 1 && idx <= 10 && this.juega(eq, idx);
+        const azar = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const resultado = esGol ? ResultadoTiro.GOL : (Math.random() < 0.6 ? ResultadoTiro.ATAJO : ResultadoTiro.AFUERA);
+        const ladoTiro = azar([-1, 0, 1]);
+        const ladoArquero = resultado === ResultadoTiro.GOL ? (ladoTiro === 0 ? azar([-1, 1]) : -ladoTiro)
+            : resultado === ResultadoTiro.ATAJO ? ladoTiro : azar([-1, 0, 1]);
+        const alto = Math.random() < 0.5;
+        const textoResultado = resultado === ResultadoTiro.GOL ? '¡GOL!' : resultado === ResultadoTiro.ATAJO ? '¡ATAJÓ!' : '¡AFUERA!';
+        const texto = gana != null ? this.textoGana(gana) : textoResultado;
+        const tipo = (resultado === ResultadoTiro.GOL || gana != null) ? 'gol' : 'corner';
+        const extraGana = gana != null ? 900 : 0;
+        const elPateador = document.getElementById(`tactica-j-t${eq}-${idx}`);
+
+        // Pateador toma distancia detrás del balón; la cámara se acerca al arco
+        if (juegaPateador) this.moverJugador(eq, idx, puntoX + signo * 70, CENTRO_CANCHA.y + 20, 600);
+        this.moverBalon(puntoX, CENTRO_CANCHA.y, 600);
+        this.enfocar((arco + puntoX) / 2, CENTRO_CANCHA.y);
+        await this.sleep(750);
+
+        const tiro = { eq, idx, juegaPateador, arco, signo, puntoX, rival, resultado, ladoTiro, ladoArquero };
+        // En doble pantalla no (modo liviano y la cancha cambia de lugar): suspenso en la vista de arriba
+        if (this.primeraPersona && !this.doblePantalla && this.container.classList.contains('visible') && this.vistaPenal) {
+            const dorsal = this.plantel[eq]?.fichas[idx]?.numero || null;
+            this.vistaPenal.mostrar({ eq, dorsal, resultado, ladoTiro, alto, ladoArquero });
+            await this.sleep(PenalTiempos.PATEA);
+            // Por debajo la vista de arriba hace lo mismo (sin pausas): al volver todo está en su lugar
+            this.ejecutarTiroArriba(tiro, true);
+            await this.sleep(PenalTiempos.RESULTADO - PenalTiempos.PATEA);
+            this.mostrarFlashCentral(texto, tipo);
+            if (resultado === ResultadoTiro.GOL) elPateador?.classList.add('celebrando');
+            await this.sleep(PenalTiempos.SALE - PenalTiempos.RESULTADO + extraGana);
+            this.vistaPenal.ocultar();
+            await this.sleep(PenalTiempos.FUNDIDO);
         } else {
-            // Se queda en el arco: el arquero lo ataja o se va afuera, nunca cruza la línea
-            this.moverBalon(arcoRivalX + signo * 30, CENTRO_CANCHA.y, 700); // corregido: frente al arco
-            this.mostrarFlashCentral('FALLÓ', 'corner');
-            await this.sleep(1500);
+            // Suspenso en la vista de arriba: pausa, carrera y disparo
+            await this.sleep(700);
+            await this.ejecutarTiroArriba(tiro, false);
+            this.mostrarFlashCentral(texto, tipo);
+            if (resultado === ResultadoTiro.GOL) elPateador?.classList.add('celebrando');
+            await this.sleep(1500 + extraGana);
         }
-
+        elPateador?.classList.remove('celebrando');
         this.ocultarFlashCentral();
+        this.soltarEnfoque();
 
-        // El pateador regresa a su lugar en la fila de espera
-        if (!this.expulsados[numEquipoQueTira].has(idxPateador)) {
-            const filaEquipo = numEquipoQueTira === 1 ? FILA_PENALES_EQUIPO1 : FILA_PENALES_EQUIPO2;
-            const pos = this.transformarCoord(numEquipoQueTira, filaEquipo[idxPateador - 1]);
-            this.moverJugador(numEquipoQueTira, idxPateador, pos.x, pos.y, 1200);
+        // Todos a su lugar: arquero al arco, pateador a su fila, balón al centro
+        const gk = this.transformarCoord(rival, (rival === 1 ? FORMACION_EQUIPO1 : FORMACION_EQUIPO2)[0]);
+        this.moverJugador(rival, 0, gk.x, gk.y, 900);
+        if (juegaPateador) {
+            const fila = eq === 1 ? FILA_PENALES_EQUIPO1 : FILA_PENALES_EQUIPO2;
+            const pos = this.transformarCoord(eq, fila[idx - 1]);
+            this.moverJugador(eq, idx, pos.x, pos.y, 1000);
         }
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1000);
+        await this.sleep(1000);
+    }
+
+    /**
+     * Carrera, disparo y estirada en la vista de arriba (rapido = por debajo de la primera persona).
+     * La izquierda del pateador, vista desde arriba, queda arriba o abajo según el arco.
+     */
+    async ejecutarTiroArriba(t, rapido) {
+        const { eq, idx, juegaPateador, arco, signo, puntoX, rival, resultado, ladoTiro, ladoArquero } = t;
+        const yLado = (d) => CENTRO_CANCHA.y - d * signo;
+        if (juegaPateador) this.moverJugador(eq, idx, puntoX + signo * 18, CENTRO_CANCHA.y + 6, rapido ? 200 : 420);
+        await this.sleep(rapido ? 200 : 420);
+        const yTiro = yLado(ladoTiro * 30);
+        if (resultado === ResultadoTiro.GOL) this.moverBalon(arco - signo * 8, yTiro, 450);
+        else if (resultado === ResultadoTiro.ATAJO) this.moverBalon(arco + signo * 22, yTiro, 420);
+        else this.moverBalon(arco - signo * 25, yLado((ladoTiro === 0 ? (Math.random() < 0.5 ? -1 : 1) : ladoTiro) * 75), 500);
+        this.moverJugador(rival, 0, arco + signo * 12, yLado(ladoArquero * 34), 380);
+        await this.sleep(480);
+        if (resultado === ResultadoTiro.ATAJO) this.moverBalon(arco + signo * 120, yLado(ladoArquero * 110), 600); // rebote
     }
 
     actualizarEstadoJuego(data) {
