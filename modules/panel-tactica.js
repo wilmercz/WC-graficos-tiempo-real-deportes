@@ -193,9 +193,19 @@ class PanelTactica {
         // Tanda de penales en primera persona: encendida (como el switch de Live por defecto);
         // ?sin_penal1p=1 la apaga en ese equipo (el tiro se ve con suspenso en la vista de arriba)
         this.primeraPersona = params.get('sin_penal1p') !== '1';
+        // Penal en 3D (prototipo, Fase 35g paso 4): solo con ?penal3d=1 (OBS en la PC)
+        this.penal3d = params.get('penal3d') === '1';
 
         this.renderBase();
         this.vistaPenal = new TacticaPenalVista(document.getElementById('tactica-penal-canvas'), CANAL_NOMBRE);
+        this.vista3d = null;
+        if (this.penal3d) {
+            // Se carga aparte (Three.js desde internet): si falla, se sigue con la vista plana
+            import('./tactica-penal-3d.js')
+                .then(m => m.crearPenal3D(document.getElementById('tactica-penal-canvas-3d'), CANAL_NOMBRE))
+                .then(v => { this.vista3d = v; console.log(v ? '🎮 Penal 3D listo' : '⚠️ Penal 3D no disponible: vista plana'); })
+                .catch(e => console.warn('⚠️ Penal 3D no disponible: vista plana', e));
+        }
         this.listenServerTime();
         this.listenFirebase();
         this.listenAlineaciones();
@@ -364,6 +374,8 @@ class PanelTactica {
 
                     <!-- Tanda de penales en primera persona (solo se dibuja durante el tiro) -->
                     <canvas class="tactica-penal-canvas" id="tactica-penal-canvas"></canvas>
+                    ${new URLSearchParams(window.location.search).get('penal3d') === '1'
+                        ? '<canvas class="tactica-penal-canvas" id="tactica-penal-canvas-3d"></canvas>' : ''}
                 </div>
 
                 <!-- Franja inferior en 3 columnas: logo permanente | estadio/lugar | logos rotativos -->
@@ -1396,6 +1408,7 @@ class PanelTactica {
                 .forEach((v, i) => { this.prevSerie[eq][i] = v === 1; }));
         } else if (!activa && yaEstaba) {
             this.vistaPenal?.detener();
+            this.vista3d?.detener();
             this.ocultarFlashCentral();
             this.soltarEnfoque();
             this.reanudarSiNoHayMasOverrides();
@@ -1548,9 +1561,10 @@ class PanelTactica {
 
         const tiro = { eq, idx, juegaPateador, arco, signo, puntoX, rival, resultado, ladoTiro, ladoArquero };
         // En doble pantalla no (modo liviano y la cancha cambia de lugar): suspenso en la vista de arriba
-        if (this.primeraPersona && !this.doblePantalla && this.container.classList.contains('visible') && this.vistaPenal) {
+        const vista = this.vista3d || this.vistaPenal; // 3D si está cargado (?penal3d=1), si no la plana
+        if (this.primeraPersona && !this.doblePantalla && this.container.classList.contains('visible') && vista) {
             const dorsal = this.plantel[eq]?.fichas[idx]?.numero || null;
-            this.vistaPenal.mostrar({ eq, dorsal, resultado, ladoTiro, alto, ladoArquero });
+            vista.mostrar({ eq, dorsal, resultado, ladoTiro, alto, ladoArquero });
             await this.sleep(PenalTiempos.PATEA);
             // Por debajo la vista de arriba hace lo mismo (sin pausas): al volver todo está en su lugar
             this.ejecutarTiroArriba(tiro, true);
@@ -1558,7 +1572,7 @@ class PanelTactica {
             this.mostrarFlashCentral(texto, tipo);
             if (resultado === ResultadoTiro.GOL) elPateador?.classList.add('celebrando');
             await this.sleep(PenalTiempos.SALE - PenalTiempos.RESULTADO + extraGana);
-            this.vistaPenal.ocultar();
+            vista.ocultar();
             await this.sleep(PenalTiempos.FUNDIDO);
         } else {
             // Suspenso en la vista de arriba: pausa, carrera y disparo
