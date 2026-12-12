@@ -273,38 +273,62 @@
     stroke: none;
 }
 
-/* Balón */
-.tactica-balon {
+/* Balón (Fase 35a): sombra en el piso + parche; la estela son dos círculos que
+   lo siguen con 45/90 ms de retraso (ver moverBalon) — sin filtros. */
+.tactica-balon,
+.tactica-balon-estela {
+    transition: transform 1.4s ease-in-out;
+}
+.tactica-balon-sombra { fill: rgba(0, 0, 0, 0.35); }
+.tactica-balon-cuerpo {
     fill: #ffffff;
     stroke: #1c1c1c;
     stroke-width: 2;
-    filter: drop-shadow(0 3px 5px rgba(0,0,0,0.5));
-    transition: transform 1.4s ease-in-out;
 }
+.tactica-balon-parche { fill: #1c1c1c; }
+.tactica-balon-estela { fill: #ffffff; }
+.tactica-balon-estela.estela-1 { opacity: 0.35; }
+.tactica-balon-estela.estela-2 { opacity: 0.18; }
 
-/* Jugadores: el <g> se mueve entero (dot + textos).
-   Sin backdrop-filter en este panel y con el pulso suave: el overlay corre
-   dentro de CameraFi y cada cuadro que cambia le cuesta GPU. */
+/* Jugadores (Fase 35a, igual que Arki Live): camiseta con dorsal.
+   .tactica-jugador lleva la posición; .tactica-escala el tamaño (atributo);
+   .tactica-figura el pulso y el festejo. Sin drop-shadow ni blur: el
+   overlay corre dentro de CameraFi y cada filtro cuesta GPU por cuadro. */
 .tactica-jugador {
     transition: transform 1.3s ease-in-out;
 }
-
-.tactica-dot {
-    stroke: rgba(255, 255, 255, 0.85);
-    stroke-width: 2.5;
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+.tactica-jugador.oculto {
+    display: none; /* alineación real con menos de 11 (fútbol 7, indor…) */
 }
 
-.tactica-equipo1 .tactica-dot {
-    fill: var(--tactica-team1-color, #eef4ff);
-}
-.tactica-equipo2 .tactica-dot {
-    fill: var(--tactica-team2-color, #ff8a3d);
-}
+.tactica-sombra { fill: rgba(0, 0, 0, 0.32); }
 
-/* (El pulso real se aplica solo al círculo interno para no interferir con el transform de posición del <g>) */
-.tactica-dot {
-    animation: dotPulso 4s ease-in-out infinite; /* antes 2.8s y 8 %: más lento y más sutil */
+.tactica-camiseta {
+    stroke: none;
+}
+.tactica-borde {
+    fill: none;
+    stroke: rgba(11, 28, 61, 0.78); /* camisetas claras (blanca, naranja) */
+    stroke-width: 2.6;
+    stroke-linejoin: round;
+}
+.tactica-jugador.arquero .tactica-borde { stroke: rgba(255, 255, 255, 0.86); }
+
+.tactica-ribete line,
+.tactica-ribete path {
+    stroke-width: 5.6;
+    fill: none;
+}
+.tactica-equipo1 .tactica-ribete line,
+.tactica-equipo1 .tactica-ribete path { stroke: #1A3A6B; }
+.tactica-equipo2 .tactica-ribete line,
+.tactica-equipo2 .tactica-ribete path { stroke: #ffffff; }
+.tactica-brillo { fill: rgba(255, 255, 255, 0.11); stroke: none; }
+
+/* Pulso suave común (1 → 1.04) y solo sobre la figura, para no pisar el
+   transform de posición del <g> padre */
+.tactica-figura {
+    animation: dotPulso 4s ease-in-out infinite;
     transform-box: fill-box;
     transform-origin: center;
 }
@@ -313,13 +337,39 @@
     50% { transform: scale(1.04); }
 }
 
-/* Número de camiseta y nombre (vacíos hasta que se conecte la alineación real) */
+/* Dorsal grande: oscuro sobre camisetas claras, blanco sobre las de arquero */
 .tactica-dorsal {
-    fill: #16213a;
-    font-size: 14px;
+    fill: #0B1C3D;
+    font-family: 'Arial Black', 'Arial', sans-serif;
     font-weight: 900;
     text-anchor: middle;
+    dominant-baseline: central;
+    paint-order: stroke;
+    stroke: rgba(255, 255, 255, 0.59);
+    stroke-width: 4px;
+    stroke-linejoin: round;
 }
+.tactica-jugador.arquero .tactica-dorsal {
+    fill: #ffffff;
+    stroke: rgba(0, 0, 0, 0.67);
+}
+
+/* "C" del capitán en el hombro */
+.tactica-capitan { display: none; }
+.tactica-capitan.visible { display: inline; }
+.tactica-capitan circle {
+    fill: #FFC400;
+    stroke: rgba(0, 0, 0, 0.63);
+    stroke-width: 1.5;
+}
+.tactica-capitan text {
+    fill: #000;
+    font-size: 14px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+}
+
 .tactica-nombre-jugador {
     fill: #ffffff;
     font-size: 13px;
@@ -332,8 +382,8 @@
     stroke-linejoin: round;
 }
 
-/* Festejo de gol: pequeño salto/vaivén sobre el propio jugador */
-.tactica-jugador.celebrando .tactica-dot {
+/* Festejo de gol: pequeño salto sobre el propio jugador (la sombra se queda en el piso) */
+.tactica-jugador.celebrando .tactica-figura {
     animation: celebrarSalto 0.5s ease-in-out infinite alternate;
 }
 @keyframes celebrarSalto {
@@ -342,21 +392,19 @@
 }
 
 /* Jugador expulsado: se queda en su banca, atenuado y con una X */
-.tactica-jugador.expulsado .tactica-dot {
+.tactica-jugador.expulsado .tactica-figura {
     opacity: 0.35;
     animation: none;
 }
-.tactica-jugador.expulsado .tactica-dorsal,
 .tactica-jugador.expulsado .tactica-nombre-jugador {
     opacity: 0.35;
 }
 .tactica-expulsado-marca {
     fill: #ff5a5a;
-    font-size: 20px;
+    font-size: 34px;
     font-weight: 900;
     text-anchor: middle;
     opacity: 0;
-    y: 7;
 }
 .tactica-jugador.expulsado .tactica-expulsado-marca {
     opacity: 1;
@@ -905,7 +953,6 @@
 /* Doble pantalla = modo liviano: la cámara está a la vista y cualquier
    redibujo extra se nota como lentitud. Jugadores sin pulso ni sombra
    (el festejo de gol sigue funcionando: su regla es más específica). */
-.doble-pantalla .tactica-dot {
+.doble-pantalla .tactica-figura {
     animation: none;
-    filter: none;
 }

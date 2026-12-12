@@ -61,6 +61,20 @@ const FILA_PENALES_EQUIPO2 = Array.from({ length: 10 }, (_, i) => ({ x: 560 + i 
 
 const CENTRO_CANCHA = { x: 800, y: 450 };
 
+// Punto penal: a esta distancia del arco HACIA ADENTRO de la cancha (igual que Arki Live)
+const PUNTO_PENAL = 150;
+
+// ── Alineación real (Partidos/{p}/ALINEACION_CANCHA + CambiosEquipo1/2), igual que TacticaPlantel.kt ──
+// Coordenadas del propio equipo: x 0 = su arco → 70, x 1 = medio campo → 730; y 0 = su banda izquierda → 60, y 1 → 840
+const PLANTEL_X0 = 70, PLANTEL_ANCHO = 660, PLANTEL_Y0 = 60, PLANTEL_ALTO = 780;
+
+// ── Camisetas (mismas medidas y colores que TacticaRenderer.kt, en unidades del viewBox) ──
+const CAMISETA_W = 80;          // con dorsal
+const CAMISETA_W_SIN = 54;      // sin alineación: camiseta lisa, más chica
+const DORSAL_2 = 38, DORSAL_3 = 29;
+// Silueta de 80 × 83.2 centrada en (0,0): escote curvo, mangas cortas, cuerpo
+const CAMISETA_PATH = 'M-11.2,-41.6 Q0,-30.8 11.2,-41.6 L25.6,-37.4 L40,-21.6 L30.4,-8.3 L23.2,-15 L23.2,41.6 L-23.2,41.6 L-23.2,-15 L-30.4,-8.3 L-40,-21.6 L-25.6,-37.4 Z';
+
 // LOGO_MEDIO_URL ahora viene importado de alineacion-utils.js (una sola fuente)
 const ARCO_EQUIPO1_X = 40;   // arco que defiende el equipo 1
 const ARCO_EQUIPO2_X = 1560; // arco que defiende el equipo 2
@@ -123,6 +137,12 @@ class PanelTactica {
         this.celebracionKey = null;
 
         this.doblePantalla = false; // TACTICA_DOBLE_PANTALLA (modo liviano)
+
+        // Alineación real: null = 4-3-3 de siempre con camisetas sin número.
+        // Se lee de la ruta permanente del partido (la misma que usa Arki Live).
+        this.plantel = { 1: null, 2: null };
+        this.maestraRef = null;
+        this.maestraRuta = null;
 
         // Cola simple para no solapar secuencias (gol/córner/expulsión)
         this.colaSecuencias = [];
@@ -209,11 +229,11 @@ class PanelTactica {
                          z-index por debajo de la hinchada: si hay gol, la hinchada
                          igual sale por encima de la lista sin hacer nada especial. -->
                     <div class="tactica-lista-alineacion lista-izq" id="tactica-lista-1">
-                        <div class="tactica-lista-titulo">TITULARES</div>
+                        <div class="tactica-lista-titulo" id="tactica-lista-titulo-1">TITULARES</div>
                         <div class="tactica-lista-jugadores" id="tactica-lista-titulares-1"></div>
                     </div>
                     <div class="tactica-lista-alineacion lista-der" id="tactica-lista-2">
-                        <div class="tactica-lista-titulo">TITULARES</div>
+                        <div class="tactica-lista-titulo" id="tactica-lista-titulo-2">TITULARES</div>
                         <div class="tactica-lista-jugadores" id="tactica-lista-titulares-2"></div>
                     </div>
 
@@ -236,6 +256,13 @@ class PanelTactica {
                                 <rect x="0" y="0" width="100" height="980" fill="#0d5c52"></rect>
                                 <rect x="100" y="0" width="100" height="980" fill="#124f47"></rect>
                             </pattern>
+
+                            <!-- Camisetas: degradado vertical (arriba más claro, abajo más oscuro) por equipo y arquero -->
+                            ${this.gradienteCamiseta('tactica-cam-1', '#EEF4FF')}
+                            ${this.gradienteCamiseta('tactica-cam-2', '#FF8A3D')}
+                            ${this.gradienteCamiseta('tactica-cam-gk1', '#22C55E')}
+                            ${this.gradienteCamiseta('tactica-cam-gk2', '#A855F7')}
+                            <clipPath id="tactica-cam-clip"><path d="${CAMISETA_PATH}"></path></clipPath>
                         </defs>
 
                         <!-- Base: césped a rayas -->
@@ -263,7 +290,15 @@ class PanelTactica {
                             <rect class="tactica-arco" x="1560" y="410" width="10" height="80"></rect>
                         </g>
 
-                        <circle class="tactica-balon" id="tactica-balon" r="10"></circle>
+                        <!-- Balón: dos "fantasmas" que lo siguen con un retraso corto hacen la estela
+                             solo mientras se mueve (quieto quedan tapados debajo del balón) -->
+                        <circle class="tactica-balon-estela estela-2" id="tactica-balon-estela2" r="6"></circle>
+                        <circle class="tactica-balon-estela estela-1" id="tactica-balon-estela1" r="8"></circle>
+                        <g class="tactica-balon" id="tactica-balon">
+                            <ellipse class="tactica-balon-sombra" cx="3" cy="9" rx="10" ry="4"></ellipse>
+                            <circle class="tactica-balon-cuerpo" r="10"></circle>
+                            <path class="tactica-balon-parche" d="M0,-4 L3.8,-1.2 L2.4,3.2 L-2.4,3.2 L-3.8,-1.2 Z"></path>
+                        </g>
 
                         ${this.generarMarkupEquipo(1)}
                         ${this.generarMarkupEquipo(2)}
@@ -333,18 +368,57 @@ class PanelTactica {
      *     si el jugador recibe roja (ver expulsarJugador()).
      */
     generarMarkupEquipo(numEquipo) {
+        // Estructura de cada jugador (Fase 35a, igual que Arki Live):
+        //   g.tactica-jugador      → posición (transform translate por JS + transición CSS)
+        //     g.tactica-escala     → tamaño (atributo transform: con o sin dorsal)
+        //       ellipse sombra     → en el piso, no salta al festejar
+        //       g.tactica-figura   → pulso / festejo (animación CSS)
+        //         camiseta + ribete + dorsal + "C" de capitán
+        // Sin filtros (drop-shadow/blur): el overlay también corre en CameraFi.
+        const esc = (CAMISETA_W_SIN / CAMISETA_W).toFixed(3);
         let html = `<g class="tactica-equipo tactica-equipo${numEquipo}">`;
         for (let idx = 0; idx <= 10; idx++) {
+            const arquero = idx === 0;
+            const fill = arquero ? `tactica-cam-gk${numEquipo}` : `tactica-cam-${numEquipo}`;
             html += `
-                <g class="tactica-jugador" id="tactica-j-t${numEquipo}-${idx}" data-team="${numEquipo}" data-idx="${idx}" style="animation-delay:${(idx * 0.08).toFixed(2)}s">
-                    <circle class="tactica-dot" r="15"></circle>
-                    <text class="tactica-dorsal" id="tactica-dorsal-t${numEquipo}-${idx}" y="5"></text>
-                    <text class="tactica-nombre-jugador" id="tactica-nombre-t${numEquipo}-${idx}" y="30"></text>
-                    <text class="tactica-expulsado-marca">✕</text>
+                <g class="tactica-jugador${arquero ? ' arquero' : ''}" id="tactica-j-t${numEquipo}-${idx}" data-team="${numEquipo}" data-idx="${idx}">
+                    <g class="tactica-escala" id="tactica-escala-t${numEquipo}-${idx}" transform="scale(${esc})">
+                        <ellipse class="tactica-sombra" cx="2.4" cy="41.6" rx="36" ry="10"></ellipse>
+                        <g class="tactica-figura" style="animation-delay:${(idx * 0.08).toFixed(2)}s">
+                            <path class="tactica-dot tactica-camiseta" d="${CAMISETA_PATH}" fill="url(#${fill})"></path>
+                            <g class="tactica-ribete" clip-path="url(#tactica-cam-clip)">
+                                <line x1="-40" y1="-21.6" x2="-30.4" y2="-8.3"></line>
+                                <line x1="40" y1="-21.6" x2="30.4" y2="-8.3"></line>
+                                <path d="M-12.8,-40.8 A12.8,10.8 0 0 0 12.8,-40.8" fill="none"></path>
+                                <rect class="tactica-brillo" x="-24" y="-42" width="9.6" height="84"></rect>
+                            </g>
+                            <path class="tactica-borde" d="${CAMISETA_PATH}"></path>
+                            <text class="tactica-dorsal" id="tactica-dorsal-t${numEquipo}-${idx}" y="8.3"></text>
+                            <g class="tactica-capitan" id="tactica-capitan-t${numEquipo}-${idx}">
+                                <circle cx="33.6" cy="-34.9" r="11"></circle>
+                                <text x="33.6" y="-34.9">C</text>
+                            </g>
+                        </g>
+                    </g>
+                    <text class="tactica-nombre-jugador" id="tactica-nombre-t${numEquipo}-${idx}" y="48"></text>
+                    <text class="tactica-expulsado-marca" y="10">✕</text>
                 </g>`;
         }
         html += `</g>`;
         return html;
+    }
+
+    /** Degradado de la tela: 18 % más claro arriba, 22 % más oscuro abajo (como LinearGradient en Kotlin) */
+    gradienteCamiseta(id, base) {
+        const mezclar = (hex, con, f) => {
+            const n = parseInt(hex.slice(1), 16);
+            const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v + (con - v) * f));
+            return `rgb(${c.join(',')})`;
+        };
+        return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="${mezclar(base, 255, 0.18)}"></stop>
+                    <stop offset="100%" stop-color="${mezclar(base, 0, 0.22)}"></stop>
+                </linearGradient>`;
     }
 
     /**
@@ -491,12 +565,204 @@ class PanelTactica {
         if (panelEl) panelEl.style.display = titulares.length ? 'flex' : 'none';
     }
 
+    // ============================================================
+    // ALINEACIÓN REAL EN CANCHA (formación + dorsales), Fase 35a
+    // ============================================================
+    // Misma fuente y mismas reglas que Arki Live (TacticaPlantel.kt): la
+    // alineación inicial con posiciones que arma ArkiDeportes
+    // (Partidos/{p}/ALINEACION_CANCHA) + los cambios registrados
+    // (CambiosEquipo1/2) aplicados en orden: el que ENTRA ocupa el lugar del
+    // que SALE. Si no hay alineación con posiciones, todo queda como siempre
+    // (4-3-3 fijo, camisetas sin número). En la web no hay interruptor.
+    escucharRutaMaestra(campeonato, partido) {
+        const ruta = (campeonato && partido)
+            ? `/ARKI_DEPORTES/DatosFutbol/Campeonatos/${campeonato}/Partidos/${partido}`
+            : null;
+        if (ruta === this.maestraRuta) return;
+        if (this.maestraRef) this.maestraRef.forEach(r => r.off());
+        this.maestraRef = null;
+        this.maestraRuta = ruta;
+        this.maestra = { alineacion: null, cambios1: null, cambios2: null };
+        if (!ruta) { this.aplicarPlantel(); return; }
+
+        // Solo los 3 nodos que se usan (no el partido entero: trae mucho más)
+        const campos = { alineacion: 'ALINEACION_CANCHA', cambios1: 'CambiosEquipo1', cambios2: 'CambiosEquipo2' };
+        this.maestraRef = Object.entries(campos).map(([clave, nodo]) => {
+            const ref = this.db.ref(`${ruta}/${nodo}`);
+            ref.on('value', snap => {
+                if (this.maestraRuta !== ruta) return; // llegó tarde de un partido anterior
+                this.maestra[clave] = snap.val();
+                this.aplicarPlantel();
+            });
+            return ref;
+        });
+    }
+
+    aplicarPlantel() {
+        const m = this.maestra || {};
+        const nuevo = {
+            1: this.armarPlantel(m.alineacion, 1, m.cambios1),
+            2: this.armarPlantel(m.alineacion, 2, m.cambios2)
+        };
+        if (JSON.stringify(nuevo) === JSON.stringify(this.plantel)) return;
+        this.plantel = nuevo;
+
+        [1, 2].forEach(eq => {
+            const p = this.plantel[eq];
+            for (let idx = 0; idx <= 10; idx++) {
+                const el = document.getElementById(`tactica-j-t${eq}-${idx}`);
+                if (!el) continue;
+                const ficha = p ? p.fichas[idx] : null;
+                // Con alineación real puede haber menos de 11 (fútbol 7, indor…): los sobrantes no existen
+                const oculto = !!p && !ficha;
+                el.classList.toggle('oculto', oculto);
+                if (oculto) {
+                    const b = (eq === 1 ? BANCA_EQUIPO1 : BANCA_EQUIPO2)[idx];
+                    this.moverJugador(eq, idx, b.x, b.y, 0);
+                }
+                const numero = ficha ? ficha.numero : '';
+                const dorsal = document.getElementById(`tactica-dorsal-t${eq}-${idx}`);
+                if (dorsal) {
+                    dorsal.textContent = numero;
+                    dorsal.setAttribute('font-size', numero.length >= 3 ? DORSAL_3 : DORSAL_2);
+                }
+                document.getElementById(`tactica-escala-t${eq}-${idx}`)
+                    ?.setAttribute('transform', `scale(${numero ? 1 : (CAMISETA_W_SIN / CAMISETA_W).toFixed(3)})`);
+                document.getElementById(`tactica-capitan-t${eq}-${idx}`)
+                    ?.classList.toggle('visible', !!(ficha && ficha.capitan));
+            }
+            const titulo = document.getElementById(`tactica-lista-titulo-${eq}`);
+            if (titulo) titulo.textContent = p && p.formacion ? `TITULARES · ${p.formacion}` : 'TITULARES';
+        });
+
+        if (this.estadoCancha === 'JUEGO' && !this.secuenciaActiva && !this.hayOverrideActivo()) {
+            this.aplicarPosiciones(1, this.formacionDe(1));
+            this.aplicarPosiciones(2, this.formacionDe(2));
+        }
+    }
+
+    /** Port de TacticaPlantel.armar(): null si ese equipo no tiene alineación con posiciones */
+    armarPlantel(nodo, indice, cambios) {
+        const dorsal = (v) => {
+            const t = (v == null ? '' : String(v)).trim();
+            return t.replace(/^0+/, '') || (t ? '0' : '');
+        };
+        const num = (v, def) => { const n = Number(v); return Number.isFinite(n) && v !== '' && v != null ? n : def; };
+        const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+        const equipo = nodo ? nodo[`EQUIPO${indice}`] : null;
+        if (!equipo) return null;
+        const vistos = new Set();
+        const iniciales = [];
+        Object.values(equipo).forEach(j => {
+            if (!j || typeof j !== 'object') return;
+            const numero = dorsal(j.numero);
+            if (!numero || vistos.has(numero)) return;
+            vistos.add(numero);
+            iniciales.push({
+                numero,
+                posicion: String(j.posicion || '').trim().toUpperCase(),
+                x: clamp01(num(j.x, 0)),
+                y: clamp01(num(j.y, 0.5)),
+                capitan: j.capitan === true || j.capitan === 'true'
+            });
+        });
+        if (!iniciales.length) return null;
+
+        // Cambios en orden: FECHAALTA ("yyyy-MM-dd HH:mm:ss" ordena como texto) y luego la clave push
+        const lista = Object.entries(cambios || {})
+            .filter(([, v]) => v && typeof v === 'object')
+            .map(([k, v]) => ({ k, fecha: String(v.FECHAALTA || ''), sale: dorsal(v.SALE_NUMERO), entra: dorsal(v.ENTRA_NUMERO) }))
+            .sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+        const enCancha = iniciales.slice();
+        lista.forEach(({ sale, entra }) => {
+            if (!sale || !entra) return;
+            const i = enCancha.findIndex(j => j.numero === sale);
+            if (i < 0) return;
+            // El que entra hereda el lugar; la cinta de capitán no se sabe a quién pasa: se quita
+            enCancha[i] = { ...enCancha[i], numero: entra, capitan: false };
+        });
+
+        // Arquero primero; el resto de atrás hacia adelante (los índices altos son los que atacan)
+        const ordenados = enCancha
+            .sort((a, b) => ((a.posicion === 'GK' ? 0 : 1) - (b.posicion === 'GK' ? 0 : 1)) || (a.x - b.x) || (a.y - b.y))
+            .slice(0, 11);
+        const fichas = ordenados.map(j => ({
+            numero: j.numero,
+            capitan: j.capitan,
+            x: PLANTEL_X0 + j.x * PLANTEL_ANCHO,
+            y: PLANTEL_Y0 + j.y * PLANTEL_ALTO,
+            rol: j.posicion === 'GK' ? 'GK' : j.x < 0.45 ? 'DEF' : j.x < 0.85 ? 'MID' : 'FWD'
+        }));
+        return { fichas, formacion: this.formacionMostrada(ordenados, nodo[`formacion${indice}`]) };
+    }
+
+    /** Igual que AlineacionCanchaModel.formacionMostrada(): la guardada si suma los de campo; si no, la calculada */
+    formacionMostrada(lista, guardada) {
+        const campo = lista.filter(j => j.posicion !== 'GK');
+        const g = String(guardada || '').trim();
+        const lineas = g.split('-').map(t => parseInt(t.trim(), 10));
+        if (g && lineas.every(n => n > 0) && lineas.reduce((a, b) => a + b, 0) === campo.length) return g;
+        if (!campo.length) return '';
+        const defensa = campo.filter(j => j.x < 0.45).length;
+        const ataque = campo.filter(j => j.x >= 0.85).length;
+        return [defensa, campo.length - defensa - ataque, ataque].filter(n => n > 0).join('-');
+    }
+
+    /**
+     * Posiciones de juego en el marco "de fábrica" (equipo1 a la izquierda), que luego
+     * transformarCoord() voltea en X si el equipo cambió de lado. Con la alineación real la
+     * banda (Y) depende del lado ACTUAL: atacando a la izquierda su banda izquierda va abajo.
+     */
+    formacionDe(numEquipo) {
+        const fijo = numEquipo === 1 ? FORMACION_EQUIPO1 : FORMACION_EQUIPO2;
+        const p = this.plantel[numEquipo];
+        if (!p) return fijo;
+        const haciaDerecha = this.ladoActualDe(numEquipo) === 'IZQUIERDA';
+        const banca = numEquipo === 1 ? BANCA_EQUIPO1 : BANCA_EQUIPO2;
+        return Array.from({ length: 11 }, (_, idx) => {
+            const f = p.fichas[idx];
+            if (!f) return banca[idx];
+            const y = haciaDerecha ? f.y : 900 - f.y;
+            return { x: numEquipo === 1 ? f.x : 1600 - f.x, y };
+        });
+    }
+
+    rolDe(numEquipo, idx) {
+        const f = this.plantel[numEquipo]?.fichas[idx];
+        return f ? f.rol : ORDEN_POSICIONES[idx];
+    }
+
+    /** Juega en la cancha: existe (con alineación real puede haber menos de 11) y no fue expulsado */
+    juega(numEquipo, idx) {
+        const p = this.plantel[numEquipo];
+        return !this.expulsados[numEquipo].has(idx) && (!p || idx < p.fichas.length);
+    }
+
+    /** Los n más adelantados en juego (sin alineación real: 7–10 como siempre) */
+    atacantes(numEquipo, n = 4) {
+        if (!this.plantel[numEquipo]) return [7, 8, 9, 10].filter(i => this.juega(numEquipo, i));
+        const r = [];
+        for (let i = 10; i >= 1 && r.length < n; i--) if (this.juega(numEquipo, i)) r.push(i);
+        return r.reverse();
+    }
+
+    /** Pateador / cobrador: el 9 de siempre, o el más adelantado con la alineación real */
+    pateador(numEquipo) {
+        if (!this.plantel[numEquipo]) return this.expulsados[numEquipo].has(9) ? null : 9;
+        for (let i = 10; i >= 1; i--) if (this.juega(numEquipo, i)) return i;
+        return null;
+    }
+
     listenFirebase() {
         this.partidoRef.on('value', (snapshot) => {
             const data = snapshot.val();
             if (!data) return;
 
             this.currentData = data;
+
+            // Alineación real: se (re)suscribe si cambió el partido al aire
+            this.escucharRutaMaestra(data.CAMPEONATOCODIGO, data.CODIGOPARTIDO);
 
             // Cambio de lado (ej. al segundo tiempo). Si cambió, actualizamos
             // la barra superior/listas ya mismo y, si el partido está en
@@ -827,13 +1093,14 @@ class PanelTactica {
         const arcoRivalX = this.arcoQueAtaca(numEquipoQueTira);
         const signo = this.direccionHaciaCentro(arcoRivalX);
 
-        this.moverBalon(arcoRivalX + signo * -30, CENTRO_CANCHA.y, 700);
+        // corregido (igual que Arki Live): frente al arco, sin cruzar la línea; antes quedaba detrás del arco
+        this.moverBalon(arcoRivalX + signo * 30, CENTRO_CANCHA.y, 700);
         this.mostrarFlashCentral('FALLÓ EL PENAL', 'corner'); // reutiliza el estilo (amarillo) del córner/fallo
         await this.sleep(1800);
         this.ocultarFlashCentral();
 
-        this.aplicarPosiciones(1, FORMACION_EQUIPO1);
-        this.aplicarPosiciones(2, FORMACION_EQUIPO2);
+        this.aplicarPosiciones(1, this.formacionDe(1));
+        this.aplicarPosiciones(2, this.formacionDe(2));
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1300);
         await this.sleep(1300);
 
@@ -844,13 +1111,14 @@ class PanelTactica {
         this.detenerWander();
 
         const arcoRivalX = this.arcoQueAtaca(numEquipoQueTira);
-        const signo = this.direccionHaciaCentro(arcoRivalX);
-        const idxPateador = 9; // delantero fijo como pateador (simplificación: no sabemos quién cobra realmente)
+        // corregido (igual que Arki Live): el punto penal va HACIA ADENTRO de la cancha; antes quedaba detrás del arco
+        const puntoX = arcoRivalX + this.direccionHaciaCentro(arcoRivalX) * PUNTO_PENAL;
+        const idxPateador = this.pateador(numEquipoQueTira); // el 9, o el más adelantado con la alineación real
 
-        if (!this.expulsados[numEquipoQueTira].has(idxPateador)) {
-            this.moverJugador(numEquipoQueTira, idxPateador, arcoRivalX + signo * -90, CENTRO_CANCHA.y, 1300);
+        if (idxPateador != null) {
+            this.moverJugador(numEquipoQueTira, idxPateador, puntoX, CENTRO_CANCHA.y, 1300);
         }
-        this.moverBalon(arcoRivalX + signo * -90, CENTRO_CANCHA.y, 1300);
+        this.moverBalon(puntoX, CENTRO_CANCHA.y, 1300);
         this.mostrarFlashCentral('PENAL', 'penal');
 
         // Tiempo mínimo garantizado: cualquier otra secuencia encolada (ej.
@@ -874,11 +1142,12 @@ class PanelTactica {
         if (activo) {
             this.detenerWander();
 
-            const formacion = numEquipo === 1 ? FORMACION_EQUIPO1 : FORMACION_EQUIPO2;
-            const idxLesionado = 6;
-            const centro = formacion[idxLesionado];
+            // corregido (igual que Arki Live): el centro se transforma según el lado ACTUAL
+            const p = this.plantel[numEquipo];
+            const idxLesionado = (p && p.fichas.length <= 6) ? Math.floor(p.fichas.length / 2) : 6;
+            const centro = this.transformarCoord(numEquipo, this.formacionDe(numEquipo)[idxLesionado]);
             const idxAlrededor = [1, 2, 5, 7, 8, 9, 10].filter(
-                i => i !== idxLesionado && !this.expulsados[numEquipo].has(i)
+                i => i !== idxLesionado && this.juega(numEquipo, i)
             );
 
             const radio = 70;
@@ -942,11 +1211,11 @@ class PanelTactica {
         this.moverJugador(2, 0, gk2.x, gk2.y, 1200);
 
         for (let idx = 1; idx <= 10; idx++) {
-            if (!this.expulsados[1].has(idx)) {
+            if (this.juega(1, idx)) {
                 const pos = this.transformarCoord(1, FILA_PENALES_EQUIPO1[idx - 1]);
                 this.moverJugador(1, idx, pos.x, pos.y, 1400);
             }
-            if (!this.expulsados[2].has(idx)) {
+            if (this.juega(2, idx)) {
                 const pos = this.transformarCoord(2, FILA_PENALES_EQUIPO2[idx - 1]);
                 this.moverJugador(2, idx, pos.x, pos.y, 1400);
             }
@@ -976,12 +1245,12 @@ class PanelTactica {
         if (idxPateador > 10) return;
 
         const arcoRivalX = this.arcoQueAtaca(numEquipoTurno);
-        const signo = this.direccionHaciaCentro(arcoRivalX);
+        const puntoX = arcoRivalX + this.direccionHaciaCentro(arcoRivalX) * PUNTO_PENAL; // corregido: dentro de la cancha
 
-        if (!this.expulsados[numEquipoTurno].has(idxPateador)) {
-            this.moverJugador(numEquipoTurno, idxPateador, arcoRivalX + signo * -90, CENTRO_CANCHA.y, 1400);
+        if (this.juega(numEquipoTurno, idxPateador)) {
+            this.moverJugador(numEquipoTurno, idxPateador, puntoX, CENTRO_CANCHA.y, 1400);
         }
-        this.moverBalon(arcoRivalX + signo * -90, CENTRO_CANCHA.y, 1400);
+        this.moverBalon(puntoX, CENTRO_CANCHA.y, 1400);
     }
 
     /** Compara la serie nueva contra el cache y encola la animación de cada tiro recién resuelto */
@@ -1021,7 +1290,7 @@ class PanelTactica {
             if (el) el.classList.remove('celebrando');
         } else {
             // Se queda en el arco: el arquero lo ataja o se va afuera, nunca cruza la línea
-            this.moverBalon(arcoRivalX + signo * -30, CENTRO_CANCHA.y, 700);
+            this.moverBalon(arcoRivalX + signo * 30, CENTRO_CANCHA.y, 700); // corregido: frente al arco
             this.mostrarFlashCentral('FALLÓ', 'corner');
             await this.sleep(1500);
         }
@@ -1057,7 +1326,9 @@ class PanelTactica {
                 this.detenerCronometro();
                 this.pasarABanca();
                 // Nuevo partido: se limpian las expulsiones del encuentro anterior
+                // (corregido: también la ✕ y la transparencia, que quedaban pegadas)
                 this.expulsados = { 1: new Set(), 2: new Set() };
+                this.container.querySelectorAll('.tactica-jugador.expulsado').forEach(j => j.classList.remove('expulsado'));
                 this.ocultarCelebracion();
                 break;
 
@@ -1218,8 +1489,8 @@ class PanelTactica {
     pasarAFormacion(forzar = false) {
         if (this.estadoCancha === 'JUEGO' && !forzar) return;
         this.estadoCancha = 'JUEGO';
-        this.aplicarPosiciones(1, FORMACION_EQUIPO1);
-        this.aplicarPosiciones(2, FORMACION_EQUIPO2);
+        this.aplicarPosiciones(1, this.formacionDe(1));
+        this.aplicarPosiciones(2, this.formacionDe(2));
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1400);
         this.iniciarWander();
     }
@@ -1244,6 +1515,14 @@ class PanelTactica {
         if (!balon) return;
         balon.style.transitionDuration = `${duracionMs}ms`;
         balon.style.transform = `translate(${x}px, ${y}px)`;
+        // Estela (Fase 35a): misma trayectoria con 45 / 90 ms de retraso; quieta queda debajo del balón
+        [1, 2].forEach(i => {
+            const e = document.getElementById(`tactica-balon-estela${i}`);
+            if (!e) return;
+            e.style.transitionDuration = `${duracionMs}ms`;
+            e.style.transitionDelay = duracionMs > 0 ? `${i * 45}ms` : '0ms';
+            e.style.transform = `translate(${x}px, ${y}px)`;
+        });
     }
 
     // ============================================================
@@ -1265,12 +1544,11 @@ class PanelTactica {
         if (this.secuenciaActiva || this.estadoCancha !== 'JUEGO') return;
 
         [1, 2].forEach(numEquipo => {
-            const formacion = numEquipo === 1 ? FORMACION_EQUIPO1 : FORMACION_EQUIPO2;
-            formacion.forEach((base, idx) => {
+            this.formacionDe(numEquipo).forEach((base, idx) => {
                 if (idx === 0) return; // el arquero casi no se mueve de su área
-                if (this.expulsados[numEquipo].has(idx)) return;
+                if (!this.juega(numEquipo, idx)) return;
 
-                const rol = ORDEN_POSICIONES[idx];
+                const rol = this.rolDe(numEquipo, idx);
                 const rangoX = rol === 'DEF' ? 50 : (rol === 'MID' ? 90 : 110);
                 const rangoY = 60;
 
@@ -1283,7 +1561,9 @@ class PanelTactica {
 
         // El balón "viaja" hacia un jugador al azar, simulando un pase
         const equipoAzar = Math.random() < 0.5 ? 1 : 2;
-        const idxAzar = 1 + Math.floor(Math.random() * 10); // evita al arquero
+        const enCancha = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(i => this.juega(equipoAzar, i)); // evita al arquero
+        if (!enCancha.length) return;
+        const idxAzar = enCancha[Math.floor(Math.random() * enCancha.length)];
         const el = document.getElementById(`tactica-j-t${equipoAzar}-${idxAzar}`);
         if (el) {
             const m = el.style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);
@@ -1303,7 +1583,7 @@ class PanelTactica {
 
         const arcoRivalX = this.arcoQueAtaca(numEquipoAnota);
         const signo = this.direccionHaciaCentro(arcoRivalX); // de qué lado se agrupan respecto al arco
-        const idxAtacantes = [7, 8, 9, 10].filter(i => !this.expulsados[numEquipoAnota].has(i));
+        const idxAtacantes = this.atacantes(numEquipoAnota);
 
         // 1) El equipo que anota avanza hacia el arco rival junto con el balón
         this.moverBalon(arcoRivalX, CENTRO_CANCHA.y, 1500);
@@ -1330,8 +1610,8 @@ class PanelTactica {
         this.ocultarHinchada();
 
         // 4) Vuelta a la formación normal
-        this.aplicarPosiciones(1, FORMACION_EQUIPO1);
-        this.aplicarPosiciones(2, FORMACION_EQUIPO2);
+        this.aplicarPosiciones(1, this.formacionDe(1));
+        this.aplicarPosiciones(2, this.formacionDe(2));
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1300);
         await this.sleep(1300);
 
@@ -1356,8 +1636,11 @@ class PanelTactica {
             : (Math.random() < 0.5 ? esquinaArribaY : esquinaAbajoY);
         const signo = this.direccionHaciaCentro(arcoRivalX);
 
-        const idxCobrador = this.expulsados[numEquipoCobra].has(9) ? 8 : 9;
-        const idxAtacantes = [7, 8, 10].filter(i => i !== idxCobrador && !this.expulsados[numEquipoCobra].has(i));
+        const real = !!this.plantel[numEquipoCobra];
+        const idxCobrador = !real ? (this.expulsados[numEquipoCobra].has(9) ? 8 : 9) : (this.pateador(numEquipoCobra) ?? 0);
+        const idxAtacantes = !real
+            ? [7, 8, 10].filter(i => i !== idxCobrador && !this.expulsados[numEquipoCobra].has(i))
+            : this.atacantes(numEquipoCobra).filter(i => i !== idxCobrador).slice(-3);
 
         this.mostrarFlashCentral('TIRO DE ESQUINA', 'corner');
 
@@ -1377,8 +1660,8 @@ class PanelTactica {
         await this.sleep(1100);
 
         // Todo vuelve a la formación
-        this.aplicarPosiciones(1, FORMACION_EQUIPO1);
-        this.aplicarPosiciones(2, FORMACION_EQUIPO2);
+        this.aplicarPosiciones(1, this.formacionDe(1));
+        this.aplicarPosiciones(2, this.formacionDe(2));
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1200);
         await this.sleep(1200);
 
@@ -1403,7 +1686,7 @@ class PanelTactica {
     /** Roja: además de la tarjeta, un jugador del equipo sancionado sale de la cancha */
     async secuenciaExpulsion(numEquipo) {
         // Elige un jugador todavía en cancha (evita arquero mientras haya otra opción)
-        const candidatos = [8, 9, 10, 5, 6, 7, 1, 2, 3, 4].filter(idx => !this.expulsados[numEquipo].has(idx));
+        const candidatos = [8, 9, 10, 5, 6, 7, 1, 2, 3, 4].filter(idx => this.juega(numEquipo, idx));
         const idx = candidatos.length ? candidatos[0] : 0;
 
         this.expulsados[numEquipo].add(idx);
@@ -1427,7 +1710,7 @@ class PanelTactica {
         const textoEl = document.getElementById('tactica-flash-texto');
         if (!el || !textoEl) return;
         textoEl.textContent = texto;
-        el.classList.remove('gol', 'corner', 'hidratacion', 'mostrar');
+        el.classList.remove('gol', 'corner', 'penal', 'hidratacion', 'mostrar'); // corregido: 'penal' quedaba pegado
         void el.offsetWidth; // fuerza reflow para poder reiniciar las animaciones de las capas
         el.classList.add(claseTipo, 'mostrar');
     }
@@ -1526,7 +1809,7 @@ class PanelTactica {
 
         // Los jugadores del ganador se juntan en su mitad de cancha a festejar
         const centroX = this.ladoActualDe(ganador.numEquipo) === 'IZQUIERDA' ? 520 : 1080;
-        const festejan = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(i => !this.expulsados[ganador.numEquipo].has(i));
+        const festejan = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(i => this.juega(ganador.numEquipo, i));
         festejan.forEach((idx, i) => {
             const angulo = (i / festejan.length) * Math.PI * 2;
             this.moverJugador(ganador.numEquipo, idx,
@@ -1542,8 +1825,8 @@ class PanelTactica {
 
         // Cada uno vuelve a donde corresponde según el estado actual del partido
         const enJuego = this.estadoCancha === 'JUEGO';
-        this.aplicarPosiciones(1, enJuego ? FORMACION_EQUIPO1 : BANCA_EQUIPO1);
-        this.aplicarPosiciones(2, enJuego ? FORMACION_EQUIPO2 : BANCA_EQUIPO2);
+        this.aplicarPosiciones(1, enJuego ? this.formacionDe(1) : BANCA_EQUIPO1);
+        this.aplicarPosiciones(2, enJuego ? this.formacionDe(2) : BANCA_EQUIPO2);
         await this.sleep(1300);
         if (enJuego) this.iniciarWander();
     }
