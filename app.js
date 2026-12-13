@@ -28,6 +28,7 @@ import PanelResumenFinal from './modules/panel-resumen-final.js';
 import { WebRTCManager } from './modules/webrtc-manager.js'; // 💡 1. IMPORTAR EL MÓDULO
 import PanelRedes from './modules/panel-redes.js';
 import PanelAlineacion from './modules/panel-alineacion.js';
+import PanelSimultaneo from './modules/panel-simultaneo.js';
 
 // 2. CONFIGURACIÓN DE FIREBASE
 // Inicializar Firebase
@@ -169,6 +170,14 @@ try {
         panelResumenFinal.initialize();
     } catch (error) {
         console.error("⛔ Error fatal iniciando PanelResumenFinal:", error);
+    }
+
+    // Marcador del partido simultáneo (PARTIDOACTUAL/SIMULTANEO)
+    try {
+        const panelSimultaneo = new PanelSimultaneo(db);
+        panelSimultaneo.initialize();
+    } catch (error) {
+        console.error("⛔ Error iniciando PanelSimultaneo:", error);
     }
 
     // Audio Manager (Música de fondo / Cortinas)
