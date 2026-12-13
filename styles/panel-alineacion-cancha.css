@@ -1,0 +1,121 @@
+/* ===============================
+   ALINEACIÓN EN CANCHA (pantalla completa, diseño moderno)
+   Mismo CSS que el HTML de VB.NET para OBS (AlineacionOBS.vb), con prefijo ac- para no chocar con otros paneles.
+   1 em = 1 % del ancho del escenario (modules/alineacion-cancha.js lo ajusta).
+   =============================== */
+
+#panel-alineacion-cancha {
+    --azul-osc: #0a1a44;
+    --azul: #1d4fb8;
+    --nar: #ff6b00;
+    --bla: #ffffff;
+    position: absolute;
+    inset: 0;
+    z-index: 195;
+    display: none;
+    background: rgba(0, 0, 0, .4);
+    opacity: 0;
+    transition: opacity var(--animacion-duracion, .5s) ease;
+}
+#panel-alineacion-cancha.visible { opacity: 1; }
+
+.ac-stage {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden;
+    font-family: 'Segoe UI', 'Montserrat', Arial, Helvetica, sans-serif; color: var(--bla);
+    background: radial-gradient(ellipse 55% 60% at 66% 55%, rgba(29, 79, 184, .45), transparent 70%),
+        repeating-linear-gradient(115deg, rgba(255, 255, 255, .025) 0 .12em, transparent .12em 1.4em),
+        linear-gradient(160deg, rgba(9, 24, 64, .96), rgba(4, 11, 32, .96));
+    animation: acAparece .5s ease-out both;
+}
+.ac-zona { position: absolute; box-sizing: border-box; }
+
+/* Franja superior */
+.ac-cab {
+    display: flex; align-items: center; gap: 1.4em; padding: 0 3em 0 2.4em;
+    background: linear-gradient(90deg, #06123a 0%, var(--azul) 48%, #06123a 100%);
+    box-shadow: 0 .4em 1.2em rgba(0, 0, 0, .45); animation: acBajar .6s cubic-bezier(.2, .8, .2, 1) both;
+}
+.ac-cab::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -.35em; height: .35em;
+    background: linear-gradient(90deg, var(--nar), #ffa04d 50%, var(--nar));
+}
+.ac-cab .ac-esc { height: 72%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 .15em .3em rgba(0, 0, 0, .6)); }
+.ac-cab .ac-barra { width: .45em; height: 58%; background: var(--nar); border-radius: .1em; }
+.ac-cab .ac-txt { display: flex; flex-direction: column; line-height: 1.02; }
+.ac-cab .ac-sub { font-size: 1.45em; letter-spacing: .42em; font-weight: 700; color: #cfe0ff; }
+.ac-cab .ac-eq { font-size: 3.8em; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; text-shadow: 0 .06em .15em rgba(0, 0, 0, .6); }
+.ac-cab .ac-form { margin-left: auto; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.ac-cab .ac-form small { font-size: 1.05em; letter-spacing: .3em; font-weight: 700; color: #cfe0ff; margin-bottom: .35em; }
+.ac-cab .ac-form b { font-size: 2.7em; font-weight: 900; background: var(--nar); padding: .12em .55em; border-radius: .18em; box-shadow: 0 .12em .35em rgba(0, 0, 0, .45); }
+
+/* Columna de titulares */
+.ac-lista {
+    display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(6, 16, 46, .92), rgba(4, 10, 30, .92));
+    border-radius: .5em; overflow: hidden; box-shadow: 0 .6em 1.6em rgba(0, 0, 0, .5); border: 1px solid rgba(120, 160, 255, .18);
+    animation: acAparece .6s .15s ease-out both;
+}
+.ac-lista .ac-tit {
+    display: flex; align-items: center; justify-content: space-between; padding: .55em 1.2em; background: var(--azul);
+    border-bottom: .25em solid var(--nar); font-size: 1.25em; font-weight: 900; letter-spacing: .3em;
+}
+.ac-lista .ac-tit span { font-size: .85em; letter-spacing: .1em; color: #cfe0ff; }
+.ac-lista .ac-filas { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: .3em .9em; }
+.ac-fila {
+    display: flex; align-items: center; gap: .75em; font-size: 1.5em; padding: .18em .2em;
+    border-bottom: 1px solid rgba(255, 255, 255, .07); opacity: 0; animation: acFilaEntra .45s ease-out forwards;
+}
+.ac-fila:last-child { border-bottom: 0; }
+.ac-fila .ac-num {
+    flex: 0 0 2.05em; height: 1.75em; border-radius: .3em; background: var(--nar); color: var(--bla); font-weight: 900;
+    font-size: 1.1em; display: flex; align-items: center; justify-content: center; box-shadow: 0 .08em .2em rgba(0, 0, 0, .45);
+}
+.ac-fila .ac-nom { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.ac-fila .ac-pos {
+    flex: 0 0 auto; font-size: .68em; font-weight: 800; letter-spacing: .05em; padding: .2em .5em; border-radius: .25em;
+    background: rgba(29, 79, 184, .55); color: #dbe7ff;
+}
+.ac-capi {
+    display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; margin-left: .45em;
+    border-radius: 50%; background: var(--bla); color: var(--azul-osc); font-size: .65em; font-weight: 900; vertical-align: middle;
+}
+
+/* Cancha */
+.ac-cancha {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none;
+    filter: drop-shadow(0 0 .5em rgba(60, 120, 255, .35)); animation: acAparece .8s .3s ease-out both;
+}
+.ac-cancha .ac-lin { fill: none; stroke: rgba(190, 212, 255, .7); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+
+/* Camisetas (colores con variables: los selectores no entran al <use>) */
+.ac-jug {
+    position: absolute; width: 5.2%; transform: translate(-50%, -50%) scale(var(--s)); opacity: 0;
+    animation: acJugEntra .55s cubic-bezier(.2, .9, .3, 1.25) forwards;
+    --tela: var(--bla); --borde: var(--azul-osc); --cuello: var(--nar);
+}
+.ac-jug.ac-gk { --tela: var(--nar); --borde: #7a3300; --cuello: var(--bla); }
+.ac-jug svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; filter: drop-shadow(0 .25em .3em rgba(0, 0, 0, .55)); }
+#ac-cam .ac-tela { fill: var(--tela); stroke: var(--borde); stroke-width: 2.5; }
+#ac-cam .ac-cuello { fill: none; stroke: var(--cuello); stroke-width: 4; stroke-linecap: round; }
+.ac-jug .ac-n {
+    position: absolute; left: 50%; top: 60%; transform: translate(-50%, -50%); font-size: 2.2em; font-weight: 900;
+    color: var(--azul-osc); line-height: 1; letter-spacing: -.06em;
+}
+.ac-jug.ac-gk .ac-n { color: var(--bla); text-shadow: 0 .05em .12em rgba(0, 0, 0, .35); }
+.ac-jug .ac-c {
+    position: absolute; right: 2%; top: 4%; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--nar);
+    color: var(--bla); border: .12em solid var(--bla); font-size: .85em; font-weight: 900; display: flex; align-items: center; justify-content: center;
+}
+.ac-lbl {
+    position: absolute; z-index: 5; transform: translateX(-50%); white-space: nowrap; font-size: 1.05em; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .03em; background: var(--azul-osc); border-left: .25em solid var(--nar);
+    padding: .12em .5em; border-radius: .15em; box-shadow: 0 .1em .25em rgba(0, 0, 0, .5); opacity: 0;
+    animation: acAparece .4s ease-out forwards;
+}
+
+@keyframes acAparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes acBajar { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes acFilaEntra { from { opacity: 0; transform: translateX(-2em); } to { opacity: 1; transform: none; } }
+@keyframes acJugEntra {
+    from { opacity: 0; transform: translate(-50%, -110%) scale(var(--s)); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(var(--s)); }
+}

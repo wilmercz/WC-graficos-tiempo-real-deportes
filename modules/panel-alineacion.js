@@ -1,4 +1,5 @@
 import { clasificarAlineacion, LOGO_MEDIO_URL } from './alineacion-utils.js';
+import { jugadoresCancha, htmlAlineacionCancha, ajustarEscenario } from './alineacion-cancha.js';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -18,6 +19,13 @@ import { clasificarAlineacion, LOGO_MEDIO_URL } from './alineacion-utils.js';
  *
  * Fuente de datos: /ARKI_DEPORTES/PARTIDOACTUAL/alineaciones/local y
  * .../visitante (mismo nodo que ya consume panel-tactica.js).
+ *
+ * DISEÑO MODERNO (2026-12): si el equipo tiene la alineación armada EN LA CANCHA
+ * (Partidos/{p}/ALINEACION_CANCHA, la que arman ArkiDeportes y VB.NET), se muestra a pantalla
+ * completa el mismo diseño de OBS y de Arki Live (alineacion-cancha.js): franja con escudo y
+ * formación, titulares a la izquierda y cancha en perspectiva con las camisetas. Como en OBS y
+ * Arki Live, UN equipo a la vez: el último que se encendió. Sin alineación en la cancha queda
+ * la tarjeta de siempre (abajo), con sus mismas reglas.
  */
 class PanelAlineacion {
     constructor(firebaseDB) {
@@ -40,6 +48,23 @@ class PanelAlineacion {
 
         this.mostrar = { 1: false, 2: false };
         this.isVisible = false;
+
+        // Diseño moderno (alineación en la cancha)
+        let cancha = document.getElementById('panel-alineacion-cancha');
+        if (!cancha) {
+            cancha = document.createElement('div');
+            cancha.id = 'panel-alineacion-cancha';
+            document.getElementById('overlay-container').appendChild(cancha);
+        }
+        this.canchaEl = cancha;
+        this.canchaNodo = null;          // Partidos/{p}/ALINEACION_CANCHA
+        this.canchaRuta = null;
+        this.canchaRef = null;
+        this.activo = null;              // equipo en pantalla completa: el último que se encendió
+        this.datos = null;               // último PARTIDOACTUAL
+        this.canchaClave = '';           // lo dibujado (si no cambia, no se reinicia la animación)
+        this.canchaVisible = false;
+        window.addEventListener('resize', () => ajustarEscenario(this.canchaEl));
 
         console.log('📋 PanelAlineacion: Inicializando...');
     }
@@ -97,11 +122,105 @@ class PanelAlineacion {
             this.toggleEscudo('alineacion-escudo-1', data.ESCUDO1_URL);
             this.toggleEscudo('alineacion-escudo-2', data.ESCUDO2_URL);
 
+            const antes = { ...this.mostrar };
             this.mostrar[1] = data.MOSTRAR_ALINEACION1 === true || data.MOSTRAR_ALINEACION1 === 'true';
             this.mostrar[2] = data.MOSTRAR_ALINEACION2 === true || data.MOSTRAR_ALINEACION2 === 'true';
 
-            this.actualizarVisibilidad();
+            // El último que se encendió (igual que AlineacionPanel.kt de Arki Live)
+            if (this.mostrar[1] && !antes[1]) this.activo = 1;
+            if (this.mostrar[2] && !antes[2]) this.activo = 2;
+            if (this.activo === 1 && !this.mostrar[1]) this.activo = this.mostrar[2] ? 2 : null;
+            if (this.activo === 2 && !this.mostrar[2]) this.activo = this.mostrar[1] ? 1 : null;
+            if (this.activo == null && (this.mostrar[1] || this.mostrar[2])) this.activo = this.mostrar[1] ? 1 : 2;
+
+            this.datos = data;
+            this.escucharCancha(String(data.CAMPEONATOCODIGO || '').trim(), String(data.CODIGOPARTIDO || '').trim());
+            this.decidirVista();
         });
+    }
+
+    // ── Diseño moderno: alineación en la cancha ─────────────────────────────
+
+    escucharCancha(campeonato, partido) {
+        const ruta = (campeonato && partido)
+            ? `/ARKI_DEPORTES/DatosFutbol/Campeonatos/${campeonato}/Partidos/${partido}/ALINEACION_CANCHA`
+            : null;
+        if (ruta === this.canchaRuta) return;
+        if (this.canchaRef) this.canchaRef.off();
+        this.canchaRuta = ruta;
+        this.canchaNodo = null;
+        this.canchaRef = null;
+        if (!ruta) return;
+        this.canchaRef = this.db.ref(ruta);
+        this.canchaRef.on('value', snap => {
+            if (this.canchaRuta !== ruta) return; // llegó tarde de un partido anterior
+            this.canchaNodo = snap.val();
+            this.decidirVista();
+        });
+    }
+
+    /** Con la alineación en la cancha del equipo activo: pantalla completa moderna; si no, la tarjeta. */
+    decidirVista() {
+        const eq = this.activo;
+        const jugadores = eq ? jugadoresCancha(this.canchaNodo, eq) : [];
+        if (eq && jugadores.length) {
+            this.ocultarTarjetas();
+            this.mostrarCancha(eq, jugadores);
+        } else {
+            this.ocultarCancha();
+            this.actualizarVisibilidad();
+        }
+    }
+
+    mostrarCancha(eq, jugadores) {
+        const d = this.datos || {};
+        const equipo = {
+            nombre: String((eq === 1 ? d.EQUIPO1 : d.EQUIPO2) || `EQUIPO ${eq}`).trim().toUpperCase(),
+            escudoUrl: String((eq === 1 ? d.ESCUDO1_URL : d.ESCUDO2_URL) || '').trim(),
+            jugadores,
+            formacionGuardada: this.canchaNodo ? this.canchaNodo[`formacion${eq}`] : ''
+        };
+        const clave = JSON.stringify([eq, equipo]);
+        if (clave !== this.canchaClave) {
+            // Otro equipo o datos nuevos: se vuelve a dibujar (y las animaciones corren de nuevo)
+            this.canchaClave = clave;
+            this.canchaEl.innerHTML = htmlAlineacionCancha(equipo);
+        }
+        const marcadorFutbol = document.getElementById('panel-marcador');
+        if (marcadorFutbol) marcadorFutbol.classList.add('oculto-forzado');
+        if (!this.canchaVisible) {
+            this.canchaVisible = true;
+            this.canchaEl.style.display = 'block';
+            ajustarEscenario(this.canchaEl);
+            void this.canchaEl.offsetWidth;
+            this.canchaEl.classList.add('visible');
+        } else {
+            ajustarEscenario(this.canchaEl);
+        }
+    }
+
+    ocultarCancha() {
+        if (!this.canchaVisible) return;
+        this.canchaVisible = false;
+        this.canchaClave = '';
+        this.canchaEl.classList.remove('visible');
+        if (!this.mostrar[1] && !this.mostrar[2]) {
+            const marcadorFutbol = document.getElementById('panel-marcador');
+            if (marcadorFutbol) marcadorFutbol.classList.remove('oculto-forzado');
+        }
+        setTimeout(() => {
+            if (!this.canchaVisible) { this.canchaEl.style.display = 'none'; this.canchaEl.innerHTML = ''; }
+        }, 500);
+    }
+
+    /** Oculta la tarjeta de siempre (sin tocar el marcador: lo maneja la vista moderna). */
+    ocultarTarjetas() {
+        if (!this.isVisible) return;
+        this.container.classList.remove('visible');
+        this.isVisible = false;
+        setTimeout(() => {
+            if (!this.isVisible) this.container.style.display = 'none';
+        }, 500);
     }
 
     listenAlineaciones() {
