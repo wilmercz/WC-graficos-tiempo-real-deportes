@@ -1,5 +1,8 @@
 /* ===============================
-   PANEL TABLA DE POSICIONES
+   PANEL TABLA DE POSICIONES — diseño 2026-12
+   Branding de siempre: tarjeta negra translúcida, encabezado azul #2E5BBA con línea naranja,
+   filas blancas y PTS en caja naranja #FF6B00. Igual que la tabla de VB.NET (OBS) y Arki Live.
+   Medidas en px de 1920×1080; panel-tabla-posiciones.js escala la tarjeta si la pantalla es otra.
    =============================== */
 
 #panel-tabla-posiciones {
@@ -8,12 +11,11 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    /* Fondo oscuro semi-transparente para opacar la cámara entera */
-    background-color: rgba(0, 0, 0, 0.65);
+    background-color: rgba(0, 0, 0, 0.5);   /* velo sobre la cámara */
     z-index: 180;
     display: none;
-    align-items: center;     /* Centrado vertical */
-    justify-content: center; /* Centrado horizontal */
+    align-items: center;
+    justify-content: center;
     opacity: 0;
     transition: opacity var(--animacion-duracion) var(--animacion-tipo);
 }
@@ -22,128 +24,148 @@
     opacity: 1;
 }
 
-.tabla-posiciones-wrapper {
-    /* Fondo 70% opaco para dejar ver la transmisión de fondo */
-    background-color: rgba(0, 0, 0, 0.7);
-    /* Un ligero difuminado de lo que hay atrás (da un look muy moderno) */
-    backdrop-filter: blur(4px);
-    
-    border-radius: 12px;
+.tp-tarjeta {
+    --tp-fila: 86px;
+    position: relative;
+    flex: none;
+    width: 1400px;
+    border-radius: 20px;
     overflow: hidden;
-    box-shadow: var(--sombra-fuerte);
-    font-family: Arial, Helvetica, sans-serif;
-    
-    width: 85%;
-    max-width: 800px; /* Ajuste para adaptarse mejor a la pantalla */
+    background: rgba(6, 8, 14, .82);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .07) inset;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    transform-origin: center;
 }
 
-.tabla-header {
-    padding: 8px 15px; /* Altura de la fila reducida */
-    text-align: center;
-    background-color: #2e5bba; /* Color de fondo actualizado */
-    border-bottom: 3px solid var(--color-secundario);
+#panel-tabla-posiciones.visible .tp-tarjeta {
+    animation: tpEntra .6s cubic-bezier(.2, .8, .2, 1) both;
 }
 
-.tabla-header h2 {
-    margin: 0;
-    font-size: 20px; /* Texto reducido para acoplarse al nuevo alto */
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    font-weight: bold;
-    color: #ffffff; /* Letra en blanco puro para máximo contraste */
-    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.6); /* Sombra oscura para separar del fondo azul */
-}
-
-.tabla-body {
-    padding: 15px 25px 25px 25px;
-}
-
-.tabla-no-data {
-    text-align: center;
-    color: var(--color-texto-secundario);
-    padding: 30px;
-    font-size: 18px;
-}
-
-/* --- FILAS --- */
-.tabla-row {
+/* Encabezado: logo chico, título, campeonato y fecha */
+.tp-cab {
+    position: relative;
     display: flex;
     align-items: center;
-    padding: 6px 0; /* Ajustado al texto para no pintar exceso de blanco */
+    gap: 24px;
+    padding: 18px 34px 20px 30px;
+    background: linear-gradient(180deg, #2E5BBA 0%, #1B3C85 100%);
+}
+.tp-cab::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 5px;
+    background: linear-gradient(90deg, #FF6B00, #FF9A3D 50%, #FF6B00);
+}
+.tp-logo { height: 62px; width: auto; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+.tp-logo[hidden] { display: none; }
+.tp-titulos { flex: 1; min-width: 0; }
+.tp-h1 {
+    color: #fff; font-size: 50px; font-weight: 900; letter-spacing: 4px; line-height: 1.05;
+    white-space: nowrap; text-shadow: 0 3px 8px rgba(0, 0, 0, .45);
+}
+.tp-camp {
+    margin-top: 4px; color: rgba(255, 255, 255, .85); font-size: 25px; font-weight: 700; letter-spacing: 6px;
+    text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tp-camp:empty { display: none; }
+.tp-fecha {
+    padding: 9px 18px; border-radius: 999px; background: #FF6B00; color: #fff;
+    font-size: 18px; font-weight: 800; letter-spacing: 1.5px; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .35);
 }
 
-.header-row {
-    font-weight: bold;
-    color: var(--color-texto-secundario);
-    font-size: 14px;
-    text-transform: uppercase;
-    border-bottom: 2px solid rgba(255, 255, 255, 0.3);
-    margin-bottom: 10px; /* Espacio antes de los datos */
-    padding-bottom: 8px;
+.tp-cuerpo { padding: 16px 26px 22px; }
+.tp-fila {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 78px 92px 1fr repeat(7, 76px) 134px;
 }
+.tp-fila > div { text-align: center; }
+.tp-titcol {
+    height: 46px; color: #c9d1e0; font-size: 19px; font-weight: 800; letter-spacing: 1.5px;
+    border-bottom: 2px solid rgba(255, 255, 255, .18); margin-bottom: 12px;
+}
+.tp-titcol .tp-c-nom { text-align: left; padding-left: 10px; }
+.tp-titcol .tp-c-pts { color: #FF9A3D; }
 
-.data-row {
-    background-color: rgba(255, 255, 255, 0.95); /* Fondo blanco por fila para contrastar */
-    border-radius: 6px;
-    margin-bottom: 6px; /* Separación entre filas para ver el fondo */
-    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    color: #000000; /* Letras en negro */
-    line-height: 1.2;
-
-    /* Inicialmente invisible para que la animación se encargue de mostrarla */
+.tp-equipo {
+    position: relative;
+    height: var(--tp-fila);
+    margin-bottom: 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .96);
+    color: #0d1220;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .28);
     opacity: 0;
-    transform: translateY(30px);
-    animation: rowSlideUp 0.5s forwards ease-out;
+    transform: translateY(34px);
+    animation: tpSube .55s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+.tp-num { font-size: calc(13px + var(--tp-fila) * .2); font-weight: 700; color: #3a4256; }
+.tp-num.mas { color: #15803d; }
+.tp-num.menos { color: #c81e1e; }
+
+.tp-pos { display: flex; justify-content: center; }
+.tp-pos span {
+    width: calc(20px + var(--tp-fila) * .4); height: calc(20px + var(--tp-fila) * .4);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: calc(10px + var(--tp-fila) * .2); font-weight: 900; background: #e7ebf3; color: #2a3246;
+}
+.tp-p2 .tp-pos span, .tp-p3 .tp-pos span { background: linear-gradient(180deg, #4a73cf, #1B3C85); color: #fff; }
+
+.tp-esc { position: relative; display: flex; justify-content: center; align-items: center; }
+.tp-esc img {
+    width: calc(var(--tp-fila) * .8); height: calc(var(--tp-fila) * .8); object-fit: contain;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25));
+}
+.tp-ini {
+    width: calc(var(--tp-fila) * .7); height: calc(var(--tp-fila) * .7); border-radius: 50%;
+    background: #2E5BBA; color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 24px;
 }
 
-/* --- COLUMNAS --- */
-.col-pos, .col-stat {
-    width: 50px;
-    text-align: center;
-    font-size: 16px;
+.tp-fila > .tp-nom {
+    text-align: left; padding-left: 10px; min-width: 0;
+    font-size: calc(14px + var(--tp-fila) * .22); font-weight: 900; letter-spacing: .3px;
+    text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; gap: 12px;
+}
+.tp-nom .tp-txt { overflow: hidden; text-overflow: ellipsis; }
+.tp-hoy {
+    flex: none; font-size: 16px; font-weight: 900; letter-spacing: 1.5px; color: #fff;
+    background: #2E5BBA; padding: 4px 9px; border-radius: 6px;
 }
 
-.header-row .col-pos, .header-row .col-stat, .header-row .col-equipo {
-    color: var(--color-texto-secundario); /* Cabecera mantiene su color */
+.tp-ptsv { display: flex; justify-content: center; }
+.tp-ptsv span {
+    min-width: 90px; height: calc(var(--tp-fila) * .74); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #FF9A3D, #FF6B00); color: #fff;
+    font-size: calc(14px + var(--tp-fila) * .3); font-weight: 900;
+    box-shadow: 0 3px 8px rgba(255, 107, 0, .35);
 }
 
-.data-row .col-pos, .data-row .col-stat, .data-row .col-equipo {
-    color: #000000; /* Forzamos letras negras en los datos */
+/* Líder: brillo naranja, barra y corona */
+.tp-p1 {
+    background: linear-gradient(90deg, #fff1e4 0%, #ffffff 55%);
+    box-shadow: 0 0 0 2px rgba(255, 107, 0, .75), 0 0 22px rgba(255, 107, 0, .45), 0 3px 10px rgba(0, 0, 0, .28);
 }
+.tp-p1::before, .tp-vivo::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px;
+    border-radius: 12px 0 0 12px; background: #2E5BBA;
+}
+.tp-p1::before { background: #FF6B00; }
+.tp-p1 .tp-pos span {
+    background: linear-gradient(180deg, #FF9A3D, #FF6B00); color: #fff;
+    box-shadow: 0 0 0 4px rgba(255, 107, 0, .22);
+}
+.tp-corona { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); width: 40px; height: 26px; }
 
-.col-equipo {
-    flex: 1; /* Ocupa el espacio restante */
-    font-size: 18px; /* Tamaño adaptado a la pantalla */
-    font-weight: bold;
-    text-align: left;
-    padding-left: 15px;
-}
+.tp-vacia { padding: 40px; text-align: center; color: #c9d1e0; font-size: 26px; font-weight: 800; letter-spacing: 2px; }
+.tp-pie { padding: 0 26px 16px; color: rgba(255, 255, 255, .55); font-size: 16px; font-weight: 600; letter-spacing: 1px; text-align: center; }
 
-.col-pts {
-    width: 70px;
-    text-align: center;
-    font-size: 22px;
-    font-weight: 900;
-}
-
-.data-row .col-pts {
-    background-color: #FF6B00; /* Fondo naranja forzado */
-    color: #ffffff !important; /* Letras 100% blancas forzadas para contraste */
-    border-radius: 4px;
-    padding: 4px 0;
-}
-
-/* --- ANIMACIONES --- */
-@keyframes rowSlideUp {
-    0% {
-        opacity: 0;
-        transform: translateY(30px);
-    }
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
+@keyframes tpSube { to { opacity: 1; transform: none; } }
+@keyframes tpEntra { from { opacity: 0; } to { opacity: 1; } }
 
 /* --- CLASES UTILITARIAS --- */
 .oculto-forzado {
