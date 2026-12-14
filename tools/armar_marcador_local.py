@@ -2,6 +2,9 @@ r"""
 Arma las páginas locales para OBS (sin internet), cada una UN solo archivo con todo adentro (CSS + JS):
   - marcador_local.html : marcador de fútbol + animación de gol (panel-marcador / panel-gol de la web)
   - portada_local.html  : portada de fútbol a pantalla completa (panel-portada de la web)
+  - marcador_basquet_local.html : marcador de básquet con cuenta regresiva (panel-marcador-basquet de la web)
+  - tercios_local.html  : tercios de gol / esquina / tarjetas / jugador (panel-tercios de la web). Sus datos van
+                          aparte: evento 'arki-tercio' y tercio_local_datos.js (VB.NET: EnviarTercioLocal)
 Van en la carpeta de OBS de VB.NET (por defecto D:\PGM TRANSMISION DEPORTES\TABLA_POSICIONES_PGM).
 VB.NET escribe al lado marcador_local_datos.js (FrmControl.MarcadorLocal.vb): las dos páginas lo leen.
 
@@ -44,6 +47,31 @@ const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLA
 configManager.initialize();
 new ScaleManager(configManager).initialize();
 new PanelPortada(db).initialize();""",
+    },
+    'marcador_basquet_local.html': {
+        'titulo': 'Marcador de básquet local',
+        'css': ['main.css', 'animations.css', 'panel-marcador-basquet.css'],
+        'css_extra': '',
+        'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador-basquet.js'],
+        'html': '<div id="panel-marcador-basquet" class="panel"></div>',
+        'inicio': """const db = new FuenteLocal({ MARCADOR_BASQUET: true });
+const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
+configManager.initialize();
+new ScaleManager(configManager).initialize();
+new PanelMarcadorBasquet(configManager, db).initialize();""",
+    },
+    'tercios_local.html': {
+        'titulo': 'Tercios locales',
+        'css': ['main.css', 'animations.css', 'panel-tercios.css'],
+        'css_extra': '',
+        'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-tercios.js'],
+        'html': '<div id="panel-tercios" class="panel"></div>',
+        # Fuente propia: un tercio de hace más de 15 s no se repite al abrir o recargar la página
+        'inicio': """const db = new FuenteLocal({}, { evento: 'arki-tercio', archivo: 'tercio_local_datos.js', funcion: '__arkiTercioLocal', vigenciaMs: 15000 });
+const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
+configManager.initialize();
+new ScaleManager(configManager).initialize();
+new PanelTercios(db).initialize();""",
     },
 }
 
@@ -92,6 +120,12 @@ def armar(destino):
             assert 'const TAMANO_BASE = 28;' in js
             js = js.replace('const TAMANO_BASE = 28;', 'const TAMANO_BASE = 26;', 1)
             css = css.replace('font-size: 28px;\n    line-height: 32px;', 'font-size: 26px;\n    line-height: 32px;')
+            # En básquet los puntos suben a cada rato: la animación de GOL solo en fútbol
+            a = 'const huboGolEquipo1 = currentGol1 > this.lastGol1;'
+            b = 'const huboGolEquipo2 = currentGol2 > this.lastGol2;'
+            assert a in js and b in js
+            js = js.replace(a, "const esFutbol = (data.DEPORTE || 'FUTBOL') === 'FUTBOL';\n        const huboGolEquipo1 = esFutbol && currentGol1 > this.lastGol1;", 1)
+            js = js.replace(b, 'const huboGolEquipo2 = esFutbol && currentGol2 > this.lastGol2;', 1)
         if logo_local:
             js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)
         html = f"""<!DOCTYPE html>

@@ -10,6 +10,10 @@
  *  2. Respaldo: VB.NET también escribe marcador_local_datos.js (misma carpeta). La página lo lee al abrir y cada 2 s
  *     (si OBS recarga la fuente o si el evento no llegó, igual se pone al día).
  * Solo se aplica una foto más nueva que la anterior (ULTIMA_ACTUALIZACION).
+ *
+ * Los tercios (tercios_local.html) usan otra fuente igual pero con su propio evento y archivo
+ * ('arki-tercio' / tercio_local_datos.js): un tercio es algo de un momento, no el estado del partido.
+ * Con vigenciaMs, un tercio más viejo que eso llega apagado (al abrir la página no repite el último).
  */
 
 const RUTA_PARTIDO = '/ARKI_DEPORTES/PARTIDOACTUAL';
@@ -17,17 +21,23 @@ const ARCHIVO_DATOS = 'marcador_local_datos.js'; // junto a la página (VB.NET l
 const LECTURA_MS = 2000;
 
 export default class FuenteLocal {
-    /** @param {object} forzar campos que la página pone siempre (p. ej. { MOSTRAR_PORTADA: true }). */
-    constructor(forzar = {}) {
+    /**
+     * @param {object} forzar campos que la página pone siempre (p. ej. { MOSTRAR_PORTADA: true }).
+     * @param {object} opciones { evento, archivo, funcion, vigenciaMs } (por defecto: el marcador).
+     */
+    constructor(forzar = {}, opciones = {}) {
         this.forzar = forzar;
+        this.evento = opciones.evento || 'arki-marcador';
+        this.archivo = opciones.archivo || ARCHIVO_DATOS;
+        this.vigenciaMs = opciones.vigenciaMs || 0;
         this.datos = null;
         this.ultima = 0;
         this.oyentes = []; // callbacks de PARTIDOACTUAL
 
         // OBS → evento de la página
-        window.addEventListener('arki-marcador', (e) => this.recibir(e.detail, 'OBS'));
+        window.addEventListener(this.evento, (e) => this.recibir(e.detail, 'OBS'));
         // El archivo de respaldo llama a esta función
-        window.__arkiMarcadorLocal = (d) => this.recibir(d, 'archivo');
+        window[opciones.funcion || '__arkiMarcadorLocal'] = (d) => this.recibir(d, 'archivo');
 
         this.leerArchivo();
         setInterval(() => this.leerArchivo(), LECTURA_MS);
@@ -40,7 +50,9 @@ export default class FuenteLocal {
         if (ts && ts <= this.ultima) return; // repetida o vieja
         this.ultima = ts || Date.now();
         this.datos = Object.assign({}, d, this.forzar);
-        if (origen === 'OBS') console.log(`📡 Marcador local (OBS): ${d.EQUIPO1} ${d.GOLES1}-${d.GOLES2} ${d.EQUIPO2} ${d.NumeroDeTiempo}`);
+        // Tercio viejo (p. ej. el que quedó en el archivo al abrir la página): llega apagado
+        if (this.vigenciaMs && Date.now() - (Number(d.ACCION_TIMESTAMP) || 0) > this.vigenciaMs) this.datos.MOSTRAR_TERCIO = false;
+        if (origen === 'OBS') console.log(`📡 Local (OBS, ${this.evento}):`, d.ACCION_JUGADA_MINUTO || `${d.EQUIPO1} ${d.GOLES1}-${d.GOLES2} ${d.EQUIPO2} ${d.NumeroDeTiempo}`);
         const snap = { val: () => this.datos };
         this.oyentes.forEach(cb => { try { cb(snap); } catch (err) { console.error('⛔ Marcador local:', err); } });
     }
@@ -48,7 +60,7 @@ export default class FuenteLocal {
     /** Vuelve a cargar el archivo de respaldo (script con marca de tiempo para que no use la copia vieja). */
     leerArchivo() {
         const s = document.createElement('script');
-        s.src = `${ARCHIVO_DATOS}?t=${Date.now()}`;
+        s.src = `${this.archivo}?t=${Date.now()}`;
         s.onload = s.onerror = () => s.remove();
         document.head.appendChild(s);
     }
@@ -71,7 +83,16 @@ export default class FuenteLocal {
                 }
             },
             off() {},
-            once() { return Promise.resolve({ val: () => null }); }
+            once() { return Promise.resolve({ val: () => null }); },
+            // PanelTercios apaga MOSTRAR_TERCIO al terminar: aquí solo se anota en la copia local
+            child(campo) {
+                return {
+                    set(valor) {
+                        if (ruta === RUTA_PARTIDO && fuente.datos) fuente.datos[campo] = valor;
+                        return Promise.resolve();
+                    }
+                };
+            }
         };
     }
 }
