@@ -67,6 +67,8 @@
 }
 .sim-tactica-top.visible { opacity: 1; transform: translate(-50%, 0); }
 .sim-tactica-top .sim-chico { font-size: 28px; padding: 10px 22px; }
+/* Nombres 2 pt más chicos: que no compitan con los del partido principal */
+.sim-tactica-top .sim-nom { font-size: 26px; }
 
 /* Tarjeta grande en la cancha: ocupa el lugar de la franja de abajo unos segundos */
 .sim-tactica-grande {
