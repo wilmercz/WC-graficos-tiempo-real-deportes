@@ -145,7 +145,7 @@
    Se usa zoom (no transform) porque la franja de gol ya anima su propio transform; cada uno crece
    desde su esquina (marcador y gol arriba a la izquierda, logos arriba a la derecha).
    =============================================================== */
-:root { --escala-principal: 1.3; }
+:root { --escala-principal: 1.45; } /* antes 1.3 */
 #panel-marcador,
 #panel-gol,
 #panel-logos {
