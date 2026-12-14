@@ -87,6 +87,11 @@ def armar(destino):
     for nombre, pag in PAGINAS.items():
         css = '\n'.join(f'/* ── {f} ── */\n' + leer('styles', f) for f in pag['css']) + '\n' + pag['css_extra']
         js = '\n'.join(f'// ── {f} ──\n' + sin_modulo(leer('modules', f)) for f in pag['js'])
+        # Marcador local: nombres 2 puntos más chicos (28 → 26 de base) para angostar las zonas de los equipos
+        if nombre == 'marcador_local.html':
+            assert 'const TAMANO_BASE = 28;' in js
+            js = js.replace('const TAMANO_BASE = 28;', 'const TAMANO_BASE = 26;', 1)
+            css = css.replace('font-size: 28px;\n    line-height: 32px;', 'font-size: 26px;\n    line-height: 32px;')
         if logo_local:
             js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)
         html = f"""<!DOCTYPE html>

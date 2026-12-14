@@ -1,4 +1,5 @@
-/* Escudos del marcador local (marcador_local.html): cajas azul oscuro a los costados.
+/* Escudos del marcador local (marcador_local.html): una caja a cada costado.
+   Escudo NEGATIVO (blanco): caja azul. Escudo A COLOR: mismo fondo claro que el nombre (sin caja azul).
    El corte de las esquinas pasa de los nombres a las cajas de los escudos. */
 .marcador-escudo-local { display: none; }
 
@@ -14,7 +15,12 @@
     width: 58px;
     height: 46px; /* mismo alto que la caja del nombre (7 + 32 + 7) */
     padding: 4px 6px;
-    background: linear-gradient(to bottom, #0A1E45 0%, #0F2C66 50%, #0A1E45 100%);
+    background: linear-gradient(to bottom, #173E86 0%, #2352A8 50%, #173E86 100%);
+}
+
+/* A color: el fondo del nombre (color primario del branding), como continuación de esa zona */
+.marcador-body.con-escudos .marcador-escudo-local.a-color {
+    background: linear-gradient(to bottom, var(--color-primary-dark) 0%, var(--color-primario) 50%, var(--color-primary-dark) 100%);
 }
 
 .marcador-escudo-local img {
@@ -35,3 +41,7 @@
 .marcador-body.con-escudos .marcador-equipo.equipo-der {
     clip-path: none;
 }
+
+/* A color: se pega 1 px al nombre para que no se vea la rayita entre las dos cajas claras */
+.marcador-body.con-escudos .marcador-escudo-local.izq.a-color { margin-right: -1px; }
+.marcador-body.con-escudos .marcador-escudo-local.der.a-color { margin-left: -1px; }

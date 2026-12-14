@@ -3,6 +3,8 @@
  * Agrega a cada lado del marcador una caja azul oscuro con el escudo del equipo.
  * Datos que manda VB.NET (FrmControl.MarcadorLocal.vb):
  *   MARCADOR_ESCUDO1 / MARCADOR_ESCUDO2 : a color si existe, si no el negativo (ruta relativa o link)
+ *   MARCADOR_ESCUDO1_COLOR / ..._COLOR2 : true = a color (va sobre el fondo claro del nombre);
+ *                                         false = negativo (va sobre una caja azul)
  *   MOSTRAR_ESCUDOS_MARCADOR            : casilla ChkBanderas de VB.NET (false = sin escudos)
  * Si ninguno de los dos equipos tiene escudo, el marcador queda como siempre.
  */
@@ -34,7 +36,8 @@ class EscudosMarcadorLocal {
         return { body, izq, der };
     }
 
-    poner(caja, url) {
+    poner(caja, url, aColor) {
+        caja.classList.toggle('a-color', !!aColor);
         const img = caja.querySelector('img');
         if (url) {
             if (img.getAttribute('src') !== url) img.src = url;
@@ -57,7 +60,7 @@ class EscudosMarcadorLocal {
         }
         this.cajas.body.classList.toggle('con-escudos', !!mostrar);
         if (!mostrar) return;
-        this.poner(this.cajas.izq, e1);
-        this.poner(this.cajas.der, e2);
+        this.poner(this.cajas.izq, e1, d.MARCADOR_ESCUDO1_COLOR === true);
+        this.poner(this.cajas.der, e2, d.MARCADOR_ESCUDO2_COLOR === true);
     }
 }
