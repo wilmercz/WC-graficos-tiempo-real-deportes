@@ -296,7 +296,9 @@ export class TacticaPenalVista {
         // Líneas: de gol, área chica (lados que se abren hacia la cámara) y punto penal
         c.strokeStyle = 'rgba(255,255,255,0.78)'; c.lineWidth = 3 * k;
         const lg = this.lineaGol, aw = this.arcoW, acx = this.arcoCx, variante = this.variante;
-        if (variante === 'MEDIO') {
+        if (variante === 'CORNER') {
+            this.fondoEsquina(c); // plano general de la esquina (sin el arco de frente)
+        } else if (variante === 'MEDIO') {
             // Tarjeta: mitad de cancha (línea central y círculo), sin arco
             const my = 0.62 * H;
             c.beginPath(); c.moveTo(0, my); c.lineTo(W, my); c.stroke();
@@ -666,6 +668,61 @@ export class TacticaPenalVista {
         c.translate(-clamp(cx, mx, W - mx), -clamp(cy, my, H - my));
     }
 
+    /**
+     * Esquina en plano general: la banda (más cerca de la cámara) es horizontal abajo; la línea de meta se
+     * aleja desde la esquina C hacia el fondo F. punto(s) = punto de la línea de meta (0 = esquina, 1 = fondo);
+     * prof(s) = escala por la distancia.
+     */
+    esquinaGeo() {
+        const { W, H } = this;
+        const C = { x: 0.86 * W, y: 0.84 * H }, F = { x: 0.56 * W, y: 0.40 * H };
+        return {
+            C, F,
+            punto: (s) => ({ x: lerp(C.x, F.x, s), y: lerp(C.y, F.y, s) }),
+            prof: (s) => lerp(1, 0.38, s)
+        };
+    }
+
+    /** Fondo de la esquina: banda, línea de meta en perspectiva, áreas, arco lejano, arco de esquina y banderín */
+    fondoEsquina(c) {
+        const { W, H, k } = this;
+        const g = this.esquinaGeo();
+        c.strokeStyle = 'rgba(255,255,255,0.80)'; c.lineWidth = 3 * k; c.lineJoin = 'round';
+        // Banda y línea de meta
+        c.beginPath(); c.moveTo(0, g.C.y); c.lineTo(g.C.x, g.C.y); c.lineTo(g.F.x, g.F.y); c.stroke();
+        // Áreas grande y chica: salen de la línea de meta hacia adentro (izquierda)
+        [[0.30, 0.84, 0.30], [0.45, 0.69, 0.11]].forEach(([s1, s2, largo]) => {
+            const a = g.punto(s1), b = g.punto(s2), da = g.prof(s1), db = g.prof(s2);
+            c.lineWidth = 2.4 * k;
+            c.beginPath();
+            c.moveTo(a.x, a.y); c.lineTo(a.x - largo * W * da, a.y);
+            c.lineTo(b.x - largo * W * db, b.y); c.lineTo(b.x, b.y);
+            c.stroke();
+        });
+        // Arco de la esquina (hacia adentro de la cancha) y banderín
+        c.lineWidth = 2.6 * k;
+        c.beginPath(); c.ellipse(g.C.x, g.C.y, 0.035 * W, 0.016 * H, 0, Math.PI, Math.PI * 1.5); c.stroke();
+        c.fillStyle = '#E8E8E8'; c.fillRect(g.C.x - 1.5 * k, g.C.y - 0.13 * H, 3 * k, 0.13 * H);
+        c.fillStyle = '#FF8A3D';
+        c.beginPath(); c.moveTo(g.C.x + 1.5 * k, g.C.y - 0.13 * H); c.lineTo(g.C.x + 30 * k, g.C.y - 0.115 * H);
+        c.lineTo(g.C.x + 1.5 * k, g.C.y - 0.10 * H); c.closePath(); c.fill();
+        // Arco lejano sobre la línea de meta, con la red hacia afuera
+        const p1 = g.punto(0.52), p2 = g.punto(0.62), d1 = g.prof(0.52), d2 = g.prof(0.62);
+        const h1 = 0.12 * H * d1, h2 = 0.12 * H * d2, fondo = 0.035 * W;
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p1.x, p1.y - h1); c.lineTo(p2.x, p2.y - h2); c.lineTo(p2.x, p2.y);
+        c.lineTo(p2.x + fondo * d2, p2.y - 0.01 * H); c.lineTo(p1.x + fondo * d1, p1.y - 0.01 * H); c.closePath(); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1 * k;
+        c.beginPath();
+        for (let n = 0; n <= 6; n++) {
+            const f = n / 6, x = lerp(p1.x, p2.x, f), y = lerp(p1.y, p2.y, f), h = lerp(h1, h2, f), d = lerp(d1, d2, f);
+            c.moveTo(x, y - h); c.lineTo(x + fondo * d, y - 0.01 * H);
+        }
+        c.stroke();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 4 * k;
+        c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p1.x, p1.y - h1); c.lineTo(p2.x, p2.y - h2); c.lineTo(p2.x, p2.y); c.stroke();
+    }
+
     dibujarEscena(c, v, t) {
         const { W, H } = this;
         c.save();
@@ -684,42 +741,51 @@ export class TacticaPenalVista {
             this.figura(c, 0.35 * W, 1.08 * H + (protesta ? 0 : 0.004 * H * Math.sin(t / 300)), 0.80 * H, color, '#1C2433',
                 { deFrente: false, dorsal: v.dorsal, guantes: false, manosCabeza: protesta });
         } else if (v.escena === 'CORNER') {
+            // Plano general (como la cámara de TV): la esquina de la cancha con el banderín; el cobrador corre,
+            // patea y el centro sale hacia el área. Ahí termina (no se sabe qué pasó después).
             const T = EscenaTiempos;
-            const vuelo = clamp((t - T.CORNER_PATEA) / (T.CORNER_LLEGA - T.CORNER_PATEA), 0, 1);
-            const ev = EASE_IN_OUT(vuelo);
-            this.camaraFija(c, lerp(0.40 * W, 0.62 * W, ev), lerp(0.62 * H, 0.52 * H, ev), lerp(1.12, 1.3, ev));
+            this.camaraFija(c, 0.70 * W, 0.64 * H, lerp(1.16, 1.24, EASE_IN_OUT(clamp(t / T.CORNER, 0, 1))));
             c.drawImage(this.obtenerFondo(), 0, 0, W, H);
+            const g = this.esquinaGeo();
             const color = v.eq === 1 ? EQUIPO1 : EQUIPO2, rival = v.eq === 1 ? EQUIPO2 : EQUIPO1;
-            const cx = this.arcoCx, lg = this.lineaGol;
-            // Salto de todos cuando llega el centro
-            const j = Math.sin(Math.PI * clamp((t - T.CORNER_LLEGA + 380) / 760, 0, 1));
-            // Arquero en la línea
-            const ax = cx + 0.02 * W * Math.sin(t / 260) - 0.04 * W * j;
-            this.figura(c, ax, lg - 0.05 * H * j, this.arcoH * 0.84, v.eq === 1 ? ARQUERO2 : ARQUERO1, '#1A1A1A',
-                { deFrente: true, brazosArriba: j > 0.2, guantes: true });
-            // Defensa (de frente) y dos atacantes (de espaldas) en el área chica
-            this.figura(c, cx - 0.045 * W, lg + 0.10 * H - 0.05 * H * j, 0.21 * H, rival, '#1C2433',
-                { deFrente: true, brazosArriba: j > 0.3, guantes: false });
-            // Balón: sale del banderín en curva alta y al llegar lo despejan de cabeza hacia arriba y afuera
-            const o = { x: 0.21 * W, y: 0.90 * H }, d = { x: cx - 0.035 * W, y: lg - 0.07 * H };
-            let bx = lerp(o.x, d.x, ev), by = lerp(o.y, d.y, ev) - 0.30 * H * Math.sin(Math.PI * ev), be = lerp(1, 0.42, ev);
-            if (t > T.CORNER_LLEGA) {
-                const g = EASE_OUT(clamp((t - T.CORNER_LLEGA) / 900, 0, 1));
-                bx = d.x + 0.16 * W * g; by = d.y - 0.20 * H * Math.sin(Math.PI * 0.5 * g); be = 0.42 - 0.12 * g;
-            }
-            [[-0.11, 0.13], [0.075, 0.135]].forEach(([dx, dy]) => this.figura(c, cx + dx * W, lg + dy * H - 0.055 * H * j, 0.22 * H, color, '#1C2433',
-                { deFrente: false, dorsal: null, guantes: false, brazosArriba: j > 0.3 }));
-            this.dibujarBalon(c, bx, by, be);
-            // Cobrador (de espaldas, con '?'): corre al balón y patea
-            const e = clamp(t / T.CORNER_PATEA, 0, 1);
-            const px = lerp(0.09 * W, 0.17 * W, EASE_IN(e));
-            const corre = e > 0.05 && e < 0.99;
-            this.figura(c, px, lerp(1.10 * H, 1.04 * H, EASE_IN(e)) - (corre ? 0.01 * H * Math.abs(Math.sin(t / 70)) : 0), 0.60 * H,
-                color, '#1C2433', { deFrente: false, dorsal: v.dorsal, guantes: false, zancada: corre ? Math.sin(t / 70) : 0 });
+            // Jugadores chicos esperando en el área y el arquero en su arco (lejos)
+            const area = [[0.30, 0.10, rival], [0.42, 0.16, color], [0.50, 0.08, rival], [0.58, 0.14, color], [0.66, 0.06, color], [0.46, 0.24, rival]];
+            area.forEach(([s, haciaAdentro, col], i) => {
+                const p = g.punto(s), d = g.prof(s);
+                const x = p.x - haciaAdentro * W * d, pies = p.y + 0.01 * H;
+                this.figura(c, x + 0.004 * W * Math.sin(t / 300 + i), pies, 0.12 * H * d, col, '#1C2433',
+                    { deFrente: col === rival, guantes: false });
+            });
+            const pa = g.punto(0.57), da = g.prof(0.57);
+            this.figura(c, pa.x - 0.012 * W * da + 0.004 * W * Math.sin(t / 260), pa.y, 0.12 * H * da,
+                v.eq === 1 ? ARQUERO2 : ARQUERO1, '#1A1A1A', { deFrente: true, guantes: true });
+            // Balón: quieto en el arco de la esquina; al patear sale en curva alta hacia el área
+            const b0 = { x: g.C.x - 0.022 * W, y: g.C.y - 0.012 * H };
+            const dest = g.punto(0.5);
+            const vuelo = clamp((t - T.CORNER_PATEA) / (T.CORNER - T.CORNER_PATEA), 0, 1);
+            const ev = EASE_OUT(vuelo);
+            const bx = lerp(b0.x, dest.x - 0.10 * W, ev);
+            const by = lerp(b0.y, dest.y + 0.02 * H, ev) - 0.20 * H * Math.sin(Math.PI * Math.min(1, ev * 0.9));
+            // Sombra del balón en el césped
+            c.fillStyle = 'rgba(0,0,0,0.35)';
+            c.beginPath(); c.ellipse(lerp(b0.x, dest.x - 0.10 * W, ev), lerp(b0.y, dest.y + 0.02 * H, ev) + 0.008 * H,
+                0.010 * W * (1 - 0.5 * ev), 0.004 * H, 0, 0, Math.PI * 2); c.fill();
+            this.dibujarBalon(c, bx, by, lerp(0.42, 0.22, ev));
+            // Cobrador (de espaldas, con '?'): toma carrera desde atrás y patea en la esquina
+            const e = clamp((t - 300) / (T.CORNER_PATEA - 300), 0, 1);
+            const corre = e > 0.02 && e < 0.98;
+            // Toma carrera desde afuera de la cancha (abajo a la derecha) y llega por detrás del balón
+            const px = lerp(g.C.x + 0.045 * W, b0.x + 0.012 * W, EASE_IN(e));
+            const pies = lerp(g.C.y + 0.10 * H, b0.y + 0.025 * H, EASE_IN(e));
+            c.save();
+            if (t >= T.CORNER_PATEA && t < T.CORNER_PATEA + 350) { c.translate(px, pies); c.rotate(-7 * Math.PI / 180); c.translate(-px, -pies); }
+            this.figura(c, px, pies - (corre ? 0.004 * H * Math.abs(Math.sin(t / 70)) : 0), 0.19 * H, color, '#1C2433',
+                { deFrente: false, dorsal: v.dorsal, guantes: false, zancada: corre ? Math.sin(t / 70) : 0 });
+            c.restore();
         }
         c.restore();
     }
 }
 
 /** Duración de las escenas sin tiro (ms desde que aparecen; el fundido de salida va aparte) */
-export const EscenaTiempos = { TARJETA: 3300, CORNER: 3600, CORNER_PATEA: 1000, CORNER_LLEGA: 2200 };
+export const EscenaTiempos = { TARJETA: 3300, CORNER: 2700, CORNER_PATEA: 1500 };
