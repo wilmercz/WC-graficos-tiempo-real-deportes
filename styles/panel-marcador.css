@@ -138,3 +138,16 @@
 .score-separador {
     margin: 0 8px;
 }
+/* ===============================================================
+   TAMAÑO DEL MARCADOR PRINCIPAL Y LOS LOGOS (modo cámara, no la cancha táctica)
+   Más grandes para que destaquen sobre el marcador del simultáneo. Un solo número para los tres:
+   marcador, franja de GOL (se ajusta al marcador) y logos de la derecha. 1 = tamaño anterior.
+   Se usa zoom (no transform) porque la franja de gol ya anima su propio transform; cada uno crece
+   desde su esquina (marcador y gol arriba a la izquierda, logos arriba a la derecha).
+   =============================================================== */
+:root { --escala-principal: 1.3; }
+#panel-marcador,
+#panel-gol,
+#panel-logos {
+    zoom: var(--escala-principal);
+}
