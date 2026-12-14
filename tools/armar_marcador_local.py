@@ -20,17 +20,18 @@ LOGO_PORTADA_LOCAL = 'logo_portada.png'
 PAGINAS = {
     'marcador_local.html': {
         'titulo': 'Marcador local',
-        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css'],
+        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css', 'escudos-marcador-local.css'],
         # Un poco más grande que en la web (1.45). En OBS se puede cambiar con CSS personalizado.
         'css_extra': ':root { --escala-principal: 1.7; }',
-        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js'],
+        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js', 'escudos-marcador-local.js'],
         'html': '<div id="panel-gol"></div>\n    <div id="panel-marcador" class="panel"></div>',
         'inicio': """const db = new FuenteLocal({ MARCADOR_FUTBOL: true, MARCADOR_PENALES: false });
 const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
 configManager.initialize();
 new ScaleManager(configManager).initialize();
 new PanelGol(db).initialize();
-new PanelMarcador(configManager, db).initialize();""",
+new PanelMarcador(configManager, db).initialize();
+new EscudosMarcadorLocal(db).initialize();""",
     },
     'portada_local.html': {
         'titulo': 'Portada local',

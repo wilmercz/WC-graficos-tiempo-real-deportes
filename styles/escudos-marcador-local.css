@@ -1,0 +1,37 @@
+/* Escudos del marcador local (marcador_local.html): cajas azul oscuro a los costados.
+   El corte de las esquinas pasa de los nombres a las cajas de los escudos. */
+.marcador-escudo-local { display: none; }
+
+.marcador-body.con-escudos {
+    grid-template-columns: auto 1fr auto 1fr auto;
+}
+
+.marcador-body.con-escudos .marcador-escudo-local {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 58px;
+    height: 46px; /* mismo alto que la caja del nombre (7 + 32 + 7) */
+    padding: 4px 6px;
+    background: linear-gradient(to bottom, #0A1E45 0%, #0F2C66 50%, #0A1E45 100%);
+}
+
+.marcador-escudo-local img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    visibility: hidden;
+}
+.marcador-escudo-local img.visible { visibility: visible; }
+
+.marcador-body.con-escudos .marcador-escudo-local.izq {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+.marcador-body.con-escudos .marcador-escudo-local.der {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+.marcador-body.con-escudos .marcador-equipo.equipo-izq,
+.marcador-body.con-escudos .marcador-equipo.equipo-der {
+    clip-path: none;
+}
