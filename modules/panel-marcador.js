@@ -3,6 +3,8 @@
  * Renderiza y controla el marcador principal del partido
  */
 
+import { festejarEquipo } from './festejo-gol.js';
+
 class PanelMarcador {
     constructor(configManager, firebaseDB) {
         this.configManager = configManager;
@@ -141,6 +143,22 @@ class PanelMarcador {
     updateGoles(data) {
         document.getElementById('goles-1').textContent = data.GOLES1 ?? 0;
         document.getElementById('goles-2').textContent = data.GOLES2 ?? 0;
+
+        // Festejo en la zona del equipo que anota (solo si SUBE; la primera lectura no festeja)
+        const g = [Number(data.GOLES1) || 0, Number(data.GOLES2) || 0];
+        if (this.golesPrevios) {
+            const eq = g[0] > this.golesPrevios[0] ? 1 : (g[1] > this.golesPrevios[1] ? 2 : 0);
+            if (eq) {
+                clearTimeout(this.festejoTimer);
+                // panel-gol tapa el marcador ~4,5 s: el festejo de la zona empieza cuando se retira
+                this.festejoTimer = setTimeout(() => festejarEquipo(
+                    document.getElementById(`equipo-${eq}`),
+                    document.getElementById(`equipo-${eq === 1 ? 2 : 1}`),
+                    document.getElementById(`goles-${eq}`),
+                    4000), 4500);
+            }
+        }
+        this.golesPrevios = g;
     }
 
     /**

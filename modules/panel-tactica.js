@@ -102,6 +102,8 @@ const DURACION_CELEBRACION_MS = 17000;
 const WANDER_MS = 3200;
 const WANDER_DOBLE_PANTALLA_MS = 9000;
 
+import { festejarEquipo } from './festejo-gol.js';
+
 function parseFechaPlayToMs(fechaPlay) {
     if (!fechaPlay) return null;
     if (typeof fechaPlay === 'number') return fechaPlay;
@@ -1916,6 +1918,10 @@ class PanelTactica {
         // 2) ¡Gol! Flash central + la hinchada entra desde las esquinas de inmediato
         this.mostrarFlashCentral('¡GOOOL!', 'gol');
         this.mostrarHinchada(numEquipoAnota);
+        // La zona del equipo que anota (barra de arriba) se agranda y late: se ve de quién es el festejo
+        const zonaDe = n => document.getElementById(`tactica-equipo${n}`)?.closest('.tactica-equipo-info');
+        festejarEquipo(zonaDe(numEquipoAnota), zonaDe(numEquipoAnota === 1 ? 2 : 1),
+            document.getElementById(`tactica-goles${numEquipoAnota}`)?.closest('.tactica-goles-box'), 4800);
         await this.sleep(1800);
 
         // 3) Festejo: se agrupan y "saltan" (clase CSS con animación de rebote),
