@@ -160,7 +160,7 @@ export class TacticaPenalVista {
         c.drawImage(this.obtenerFondo(), 0, 0, W, H);
 
         // Sombra del balón en el césped
-        const sombraY = lerp(this.punto.y + this.radioBalon * 0.8, this.lineaGol, this.avanceBalon(t));
+        const sombraY = lerp(this.origen(v).y + this.radioBalon * 0.8, this.lineaGol, this.avanceBalon(t));
         c.fillStyle = 'rgba(0,0,0,0.43)';
         c.beginPath();
         c.ellipse(b.x, sombraY, this.radioBalon * b.esc, this.radioBalon * 0.3 * b.esc, 0, 0, Math.PI * 2);
@@ -173,6 +173,7 @@ export class TacticaPenalVista {
         if (!detrasDelArquero) this.dibujarBalon(c, b.x, b.y, b.esc);
         this.pateador(c, v, t);
         c.restore();
+        if (v.rotulo) this.dibujarRotulo(c, v.rotulo);
         return true;
     }
 
@@ -312,6 +313,42 @@ export class TacticaPenalVista {
         return cv;
     }
 
+    // ─────────────────────────── Replay dramatizado (jugadas) ───────────────────────────
+    /**
+     * Desde dónde sale el balón. Sin v.jugada (o 'PENAL') = el punto penal, como siempre.
+     * Las demás son para el replay recreado de un gol: FRENTE (de fuera del área), CRUZADO_IZQ /
+     * CRUZADO_DER (en diagonal desde un costado). El pateador llega al balón desde atrás a la izquierda.
+     */
+    origen(v) {
+        const { W, H } = this;
+        switch (v.jugada) {
+            case 'FRENTE': return { x: W / 2 - 0.03 * W, y: 0.80 * H };
+            case 'CRUZADO_IZQ': return { x: 0.25 * W, y: 0.82 * H };
+            case 'CRUZADO_DER': return { x: 0.72 * W, y: 0.82 * H };
+            default: return this.punto;
+        }
+    }
+
+    /** Rótulo fijo arriba a la izquierda: "REPLAY" y debajo, más chico, la aclaración ("RECREACIÓN") */
+    dibujarRotulo(c, r) {
+        const { k } = this;
+        const x = 22 * k, y = 20 * k, alto = 38 * k;
+        c.save();
+        c.font = `900 ${22 * k}px 'Arial Black', Arial, sans-serif`;
+        const ancho = c.measureText(r.titulo).width + 30 * k;
+        c.fillStyle = 'rgba(8,18,42,0.82)';
+        c.beginPath(); c.roundRect(x, y, ancho, alto, 8 * k); c.fill();
+        c.fillStyle = '#FF8A3D'; c.fillRect(x, y, 6 * k, alto);
+        c.fillStyle = '#ffffff'; c.textBaseline = 'middle'; c.textAlign = 'left';
+        c.fillText(r.titulo, x + 18 * k, y + alto / 2 + 1 * k);
+        if (r.nota) {
+            c.font = `700 ${13 * k}px Arial, sans-serif`;
+            c.fillStyle = 'rgba(255,255,255,0.78)';
+            c.fillText(r.nota, x + 4 * k, y + alto + 14 * k);
+        }
+        c.restore();
+    }
+
     // ─────────────────────────── Balón ───────────────────────────
     avanceBalon(t) {
         return clamp((t - PenalTiempos.PATEA) / (PenalTiempos.RESULTADO - PenalTiempos.PATEA), 0, 1);
@@ -331,10 +368,11 @@ export class TacticaPenalVista {
         const { W, H } = this;
         const T = PenalTiempos;
         const o = this.objetivo(v);
-        if (t < T.PATEA) return { x: this.punto.x, y: this.punto.y, esc: 1 };
+        const p0 = this.origen(v);
+        if (t < T.PATEA) return { x: p0.x, y: p0.y, esc: 1 };
         const e = EASE_OUT(this.avanceBalon(t));
-        let x = lerp(this.punto.x, o.x, e);
-        let y = lerp(this.punto.y, o.y, e) - 0.06 * H * Math.sin(Math.PI * e);
+        let x = lerp(p0.x, o.x, e);
+        let y = lerp(p0.y, o.y, e) - 0.06 * H * Math.sin(Math.PI * e);
         let esc = lerp(1, 0.42, e);
         if (t > T.RESULTADO) {
             const f = clamp((t - T.RESULTADO) / 900, 0, 1);
@@ -415,8 +453,11 @@ export class TacticaPenalVista {
         const color = v.eq === 1 ? EQUIPO1 : EQUIPO2;
         // Quieto detrás del balón (a la izquierda), corre y queda al lado del punto
         const e = clamp((t - T.CARRERA) / (T.PATEA - T.CARRERA), 0, 1);
-        const x = lerp(W / 2 - 0.13 * W, this.punto.x - 0.07 * W, EASE_IN(e));
-        const pies = lerp(1.12 * H, 0.99 * H, EASE_IN(e));
+        const p0 = this.origen(v);
+        // Jugadas del replay: arranca más cerca del balón (si no, de frente queda cortado en el borde)
+        const recreada = v.jugada && v.jugada !== 'PENAL';
+        const x = lerp(p0.x - (recreada ? 0.11 : 0.18) * W, p0.x - (recreada ? 0.05 : 0.07) * W, EASE_IN(e));
+        const pies = lerp(p0.y + 0.26 * H, p0.y + 0.13 * H, EASE_IN(e));
         const alto = lerp(0.78 * H, 0.66 * H, e);
         const corriendo = e >= 0.01 && e <= 0.99;
         const trote = corriendo ? 0.012 * H * Math.abs(Math.sin(t / 70)) : 0;

@@ -75,6 +75,8 @@ const ZOOM_ESQUINA = 1.25;
 const CANAL_NOMBRE = 'ARKIMEDES TV';
 const PROMO_GOL_MS = 2900;   // la del gol se quita sola; la de REDES, al apagar REDES
 const VUELTA_GOL_MS = 800;   // vuelta rápida a la formación después del festejo
+const CORTINA_TAPA_MS = 750; // replay dramatizado: el logo crece y tapa la cancha
+const CORTINA_ABRE_MS = 450; // y se abre para mostrar la jugada (o volver a la cancha)
 
 // Punto penal: a esta distancia del arco HACIA ADENTRO de la cancha (igual que Arki Live)
 const PUNTO_PENAL = 150;
@@ -195,6 +197,10 @@ class PanelTactica {
         // Tanda de penales en primera persona: encendida (como el switch de Live por defecto);
         // ?sin_penal1p=1 la apaga en ese equipo (el tiro se ve con suspenso en la vista de arriba)
         this.primeraPersona = params.get('sin_penal1p') !== '1';
+        // Replay dramatizado (recreación en primera persona) después de cada gol y de un penal fallado.
+        // ?sin_replay=1 lo apaga en ese equipo; TACTICA_REPLAY_AUTO=false en PARTIDOACTUAL lo apaga para todos.
+        this.replayAuto = params.get('sin_replay') !== '1';
+        this.ultimoPenal = null; // { eq, resultado, ts }: el replay del gol siguiente sale como penal
         // Penal en 3D (prototipo, Fase 35g paso 4): solo con ?penal3d=1 (OBS en la PC)
         this.penal3d = params.get('penal3d') === '1';
 
@@ -376,6 +382,11 @@ class PanelTactica {
 
                     <!-- Tanda de penales en primera persona (solo se dibuja durante el tiro) -->
                     <canvas class="tactica-penal-canvas" id="tactica-penal-canvas"></canvas>
+                    <!-- Replay dramatizado: intro / outro con el logo sobre blanco degradado -->
+                    <div class="tactica-replay-cortina" id="tactica-replay-cortina">
+                        <img class="tactica-replay-logo" src="${LOGO_MEDIO_URL}" alt="">
+                        <div class="tactica-replay-texto">REPLAY</div>
+                    </div>
                     ${new URLSearchParams(window.location.search).get('penal3d') === '1'
                         ? '<canvas class="tactica-penal-canvas" id="tactica-penal-canvas-3d"></canvas>' : ''}
                 </div>
@@ -1286,6 +1297,7 @@ class PanelTactica {
             // propia detección de GOLES1/2 ya dispara secuenciaGol() con su
             // festejo por su cuenta.
             const resultado = this.currentData ? this.currentData.TACTICA_PENAL_RESULTADO : null;
+            if (resultado === 'GOL' || resultado === 'FALLO') this.ultimoPenal = { eq: numEquipoQueTira, resultado, ts: Date.now() };
             if (resultado === 'FALLO') {
                 this.encolar(() => this.secuenciaPenalFallo(numEquipoQueTira));
             } else {
@@ -1313,7 +1325,81 @@ class PanelTactica {
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1300);
         await this.sleep(1300);
 
+        // Ya con la cancha en su lugar: replay dramatizado del penal fallado
+        await this.replayDramatizado(numEquipoQueTira, false);
+
         if (this.estadoCancha === 'JUEGO') this.iniciarWander();
+    }
+
+    // ============================================================
+    // REPLAY DRAMATIZADO (después de lo que ya pasa con el gol / el penal fallado)
+    // ============================================================
+    // El logo del centro crece sobre un fondo blanco degradado y tapa la cancha (intro); debajo se arma
+    // la vista en primera persona de la tanda de penales con la jugada recreada; al terminar, la misma
+    // cortina (outro) y vuelve la cancha. Rótulo "REPLAY · RECREACIÓN": no es la jugada real.
+    //  - Gol de penal (TACTICA_PENAL_RESULTADO = GOL hace < 30 s): desde el punto penal.
+    //  - Otro gol: FRENTE (de fuera del área) o CRUZADO_IZQ / CRUZADO_DER, al azar.
+    //  - Penal fallado: ATAJÓ o AFUERA al azar.
+    // No sale en doble pantalla, con la táctica oculta, durante la tanda, con ?sin_replay=1 ni con
+    // TACTICA_REPLAY_AUTO = false. Dura ~6.5 s.
+    async replayDramatizado(eq, esGol) {
+        const d = this.currentData || {};
+        if (!this.replayAuto || d.TACTICA_REPLAY_AUTO === false || d.TACTICA_REPLAY_AUTO === 'false') return;
+        if (this.doblePantalla || this.penalesTandaActiva || !this.container.classList.contains('visible')) return;
+        const vista = this.vistaPenal;
+        const cortina = document.getElementById('tactica-replay-cortina');
+        if (!vista || !cortina) return;
+
+        const p = this.ultimoPenal;
+        const esPenal = !!p && p.eq === eq && Date.now() - p.ts < 30000;
+        if (esPenal) this.ultimoPenal = null;
+        if (!esGol && !esPenal) return;
+
+        const azar = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const jugada = esPenal ? 'PENAL' : azar(['FRENTE', 'CRUZADO_IZQ', 'CRUZADO_DER']);
+        let resultado, ladoTiro, ladoArquero;
+        if (esGol) {
+            resultado = ResultadoTiro.GOL;
+            // El cruzado va al palo contrario; el arquero a veces se estira y no llega
+            ladoTiro = jugada === 'CRUZADO_IZQ' ? 1 : jugada === 'CRUZADO_DER' ? -1 : azar([-1, 0, 1]);
+            ladoArquero = jugada.startsWith('CRUZADO') && Math.random() < 0.5 ? ladoTiro
+                : (ladoTiro === 0 ? azar([-1, 1]) : -ladoTiro);
+        } else {
+            resultado = Math.random() < 0.6 ? ResultadoTiro.ATAJO : ResultadoTiro.AFUERA;
+            ladoTiro = azar([-1, 0, 1]);
+            ladoArquero = resultado === ResultadoTiro.ATAJO ? ladoTiro : azar([-1, 0, 1]);
+        }
+        const rotulo = { titulo: 'REPLAY', nota: esPenal ? 'PENAL · RECREACIÓN' : 'RECREACIÓN' };
+
+        try {
+            await this.cortinaReplay(cortina, true);
+            vista.mostrar({ eq, dorsal: '?', resultado, ladoTiro, alto: Math.random() < 0.5, ladoArquero, jugada, rotulo });
+            await this.sleep(PenalTiempos.FUNDIDO + 60);
+            await this.cortinaReplay(cortina, false);
+            await this.sleep(PenalTiempos.SALE - PenalTiempos.FUNDIDO - 60 - CORTINA_ABRE_MS);
+            await this.cortinaReplay(cortina, true);
+            vista.detener();
+            await this.cortinaReplay(cortina, false);
+        } catch (e) {
+            console.warn('⚠️ Replay dramatizado:', e);
+            vista.detener();
+            cortina.classList.remove('tapa', 'abre');
+        }
+    }
+
+    /** tapar = el logo crece con el fondo blanco hasta cubrir la cancha; si no, se abre y desaparece */
+    async cortinaReplay(cortina, tapar) {
+        if (tapar) {
+            cortina.classList.remove('abre');
+            void cortina.offsetWidth; // reinicia la transición del logo
+            cortina.classList.add('tapa');
+            await this.sleep(CORTINA_TAPA_MS);
+        } else {
+            cortina.classList.add('abre');
+            cortina.classList.remove('tapa');
+            await this.sleep(CORTINA_ABRE_MS);
+            cortina.classList.remove('abre');
+        }
     }
 
     async secuenciaArmarPenal(numEquipoQueTira) {
@@ -1942,6 +2028,9 @@ class PanelTactica {
         this.aplicarPosiciones(2, this.formacionDe(2), false, VUELTA_GOL_MS);
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, VUELTA_GOL_MS);
         await this.sleep(VUELTA_GOL_MS);
+
+        // 4b) Replay dramatizado (recreación) con intro/outro del logo; no sale si está apagado
+        await this.replayDramatizado(numEquipoAnota, true);
 
         // 5) Ya con la cancha en su lugar: reacciona el logo del centro (no retiene la cola)
         if (this.container.classList.contains('visible')) {
