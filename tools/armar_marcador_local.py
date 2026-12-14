@@ -62,9 +62,10 @@ new PanelMarcadorBasquet(configManager, db).initialize();""",
     },
     'tercios_local.html': {
         'titulo': 'Tercios locales',
-        'css': ['main.css', 'animations.css', 'panel-tercios.css'],
+        # Diseño propio de la página local (tercios-local.*): más grande y con otra animación; la web no cambia
+        'css': ['main.css', 'animations.css', 'panel-tercios.css', 'tercios-local.css'],
         'css_extra': '',
-        'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-tercios.js'],
+        'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-tercios.js', 'tercios-local.js'],
         'html': '<div id="panel-tercios" class="panel"></div>',
         # Fuente propia: un tercio de hace más de 15 s no se repite al abrir o recargar la página
         'inicio': """const db = new FuenteLocal({}, { evento: 'arki-tercio', archivo: 'tercio_local_datos.js', funcion: '__arkiTercioLocal', vigenciaMs: 15000 });

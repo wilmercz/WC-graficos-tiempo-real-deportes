@@ -1,0 +1,103 @@
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * TERCIOS LOCALES - diseño y animación propios de tercios_local.html (VB.NET → OBS, sin internet)
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Solo para la página local (tools/armar_marcador_local.py lo pone después de panel-tercios.js): cambia cómo
+ * PanelTercios dibuja, muestra y esconde el tercio. La lógica de cuándo sale (MOSTRAR_TERCIO, ACCION_TIMESTAMP,
+ * TERCIO_DURACION_MS) sigue siendo la de panel-tercios.js. El overlay web no cambia.
+ *
+ * Entrada: barra naranja → el cuerpo se abre de izquierda a derecha → insignia (balón que gira, tarjeta que cae,
+ * logo en los de producción) → palabras que suben una por una → la 2ª línea baja desde detrás del cuerpo →
+ * brillo que cruza cada pocos segundos. Salida al revés. "¡GOOOOL!", el minuto y el marcador van resaltados.
+ * Tamaño: en OBS, CSS personalizado → :root { --tercio-escala: 0.8; } (1 = el doble del tercio de la web).
+ */
+
+const TL_EMOJI = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier})*)\s*/u;
+const TL_SALIDA_MS = 950;
+
+function tlEscapar(texto) {
+    const d = document.createElement('div');
+    d.textContent = texto;
+    return d.innerHTML;
+}
+
+function tlPalabras(texto) {
+    let enParentesis = false; // "(Total: 2)" va más chico
+    return texto.split(/\s+/).filter(Boolean).map((p, i) => {
+        let clase = 'tl-palabra';
+        if (p.startsWith('(')) enParentesis = true;
+        if (enParentesis) clase += ' tl-extra';
+        if (p.endsWith(')')) enParentesis = false;
+        if (/^¡?GO+L!?$/i.test(p)) clase += ' tl-gol';
+        else if (/^\d+['′]$/.test(p)) clase += ' tl-minuto';
+        else if (/^\d+-\d+$/.test(p)) clase += ' tl-score';
+        return `<span class="${clase}" style="--i:${i}"><span>${tlEscapar(p)}</span></span>`;
+    }).join(' ');
+}
+
+function tlInsignia(emoji) {
+    if (!emoji) return '<img class="tl-logo" src="logo_portada.png" alt="" onerror="this.remove()">';
+    if (emoji.startsWith('🟨')) return '<span class="tl-tarjeta tl-tarjeta-amarilla"></span>';
+    if (emoji.startsWith('🟥')) return '<span class="tl-tarjeta tl-tarjeta-roja"></span>';
+    if (emoji.startsWith('⚽')) return '<span class="tl-emoji tl-balon">⚽</span>';
+    return `<span class="tl-emoji">${tlEscapar(emoji)}</span>`;
+}
+
+function tlTipo(emoji) {
+    if (emoji.startsWith('⚽')) return 'gol';
+    if (emoji.startsWith('🟨')) return 'amarilla';
+    if (emoji.startsWith('🟥')) return 'roja';
+    if (emoji.startsWith('🚩')) return 'esquina';
+    return 'info';
+}
+
+PanelTercios.prototype.renderBase = function () {
+    this.container.innerHTML = '<div class="tl-tercio"></div>';
+    this.tl = this.container.firstElementChild;
+};
+
+PanelTercios.prototype.showAction = function (text) {
+    if (!this.tl) this.renderBase();
+    const [crudo = '', linea2 = ''] = String(text || '').split('|').map(s => s.trim());
+    const m = crudo.match(TL_EMOJI);
+    const emoji = m ? m[1] : '';
+    const linea1 = m ? crudo.slice(m[0].length) : crudo;
+
+    if (this.tlSalida) { clearTimeout(this.tlSalida); this.tlSalida = null; }
+    this.tl.className = `tl-tercio tl-${tlTipo(emoji)}` + (linea2 ? ' tl-dos' : '');
+    this.tl.innerHTML = `
+        <div class="tl-acento"></div>
+        <div class="tl-revela">
+            <div class="tl-cuerpo">
+                <div class="tl-insignia">${tlInsignia(emoji)}</div>
+                <div class="tl-l1">${tlPalabras(linea1)}</div>
+                <div class="tl-brillo"></div>
+            </div>
+        </div>
+        ${linea2 ? `<div class="tl-sub-mascara"><div class="tl-sub"><span>${tlEscapar(linea2)}</span></div></div>` : ''}`;
+    void this.tl.offsetWidth; // reinicia las animaciones
+    this.tl.classList.add('tl-entra');
+    this.container.classList.add('visible');
+
+    if (this.hideTimeout) clearTimeout(this.hideTimeout);
+    if (this.displayDuration < 0) return; // queda hasta que VB.NET lo apague
+    this.hideTimeout = setTimeout(() => {
+        this.partidoRef.child('MOSTRAR_TERCIO').set(false).finally(() => this.hideAction());
+    }, this.displayDuration);
+};
+
+PanelTercios.prototype.hideAction = function () {
+    if (this.hideTimeout) clearTimeout(this.hideTimeout);
+    const tl = this.tl;
+    if (!tl || !tl.classList.contains('tl-entra')) return;
+    tl.classList.remove('tl-entra');
+    tl.classList.add('tl-sale');
+    this.tlSalida = setTimeout(() => {
+        this.tlSalida = null;
+        if (!tl.classList.contains('tl-sale')) return;
+        this.container.classList.remove('visible');
+        tl.className = 'tl-tercio';
+        tl.innerHTML = '';
+    }, TL_SALIDA_MS);
+};
