@@ -87,6 +87,7 @@ export class TacticaPenalVista {
         this.vista = { ...v, desde: performance.now(), ocultaDesde: null };
         this.canvas.classList.add('visible'); // primero visible: oculto mide 0 de ancho
         this.ajustarTamano();
+        this.geometria(this.vista);
         this.programar();
         return this.vista;
     }
@@ -128,9 +129,27 @@ export class TacticaPenalVista {
         this.arcoH = this.arcoW / 3; // 7.32 × 2.44 m
         this.arcoIzq = W / 2 - this.arcoW / 2;
         this.arcoTop = this.lineaGol - this.arcoH;
+        this.arcoCx = W / 2; // centro del arco (en el córner va a un costado)
+        this.variante = this.variante || 'PENAL';
         this.punto = { x: W / 2 + 0.05 * W, y: 0.86 * H };
         this.radioBalon = 0.034 * H;
         this.k = H / 820; // ≈ 1 con la cancha de 1920×1080 (grosores de línea)
+    }
+
+    /**
+     * Escena: PENAL (como siempre), JUGADA (replay de gol: arco más lejos y chico, sin punto penal, con
+     * defensas), CORNER (arco a la derecha, banderín abajo a la izquierda), MEDIO (tarjeta: sin arco).
+     */
+    geometria(v) {
+        const { W, H } = this;
+        const esc = v?.escena === 'TARJETA' ? 'MEDIO' : v?.escena || (v?.jugada && v.jugada !== 'PENAL' ? 'JUGADA' : 'PENAL');
+        this.variante = esc;
+        this.horizonte = 0.36 * H; this.lineaGol = 0.50 * H; this.arcoW = 0.40 * W; this.arcoCx = W / 2;
+        if (esc === 'JUGADA') { this.horizonte = 0.38 * H; this.lineaGol = 0.53 * H; this.arcoW = 0.27 * W; }
+        else if (esc === 'CORNER') { this.lineaGol = 0.52 * H; this.arcoW = 0.26 * W; this.arcoCx = 0.66 * W; }
+        this.arcoH = this.arcoW / 3;
+        this.arcoIzq = this.arcoCx - this.arcoW / 2;
+        this.arcoTop = this.lineaGol - this.arcoH;
     }
 
     /** @return false si ya no hay nada que dibujar */
@@ -149,6 +168,12 @@ export class TacticaPenalVista {
         c.clearRect(0, 0, W, H);
         c.globalAlpha = 1;
         this.canvas.style.opacity = alpha.toFixed(3);
+
+        if (v.escena) { // tarjeta / córner (sin la lógica del tiro)
+            this.dibujarEscena(c, v, t);
+            if (v.rotulo) this.dibujarRotulo(c, v.rotulo);
+            return true;
+        }
 
         // Cámara: se acerca en la carrera, sigue al balón hasta la red (o a donde termine) y vuelve
         const b = this.balon(v, t);
@@ -170,7 +195,12 @@ export class TacticaPenalVista {
         if (detrasDelArquero) this.dibujarBalon(c, b.x, b.y, b.esc);
         this.arquero(c, v, t);
         if (detrasDelArquero) this.redInflada(c, b.x, b.y, t);
-        if (!detrasDelArquero) this.dibujarBalon(c, b.x, b.y, b.esc);
+        //if (!detrasDelArquero) this.dibujarBalon(c, b.x, b.y, b.esc);
+        // Defensas (solo replay de gol): el balón se dibuja delante o detrás según ya los pasó
+        const pasoDefensa = this.avanceBalon(t) > 0.45;
+        if (!detrasDelArquero && pasoDefensa) this.dibujarBalon(c, b.x, b.y, b.esc);
+        this.defensas(c, v, t);
+        if (!detrasDelArquero && !pasoDefensa) this.dibujarBalon(c, b.x, b.y, b.esc);
         this.pateador(c, v, t);
         c.restore();
         if (v.rotulo) this.dibujarRotulo(c, v.rotulo);
@@ -201,7 +231,7 @@ export class TacticaPenalVista {
 
     // ─────────────────────────── Fondo (una sola vez) ───────────────────────────
     obtenerFondo() {
-        const clave = `${this.W}x${this.H}@${this.dpr}`;
+        const clave = `${this.W}x${this.H}@${this.dpr}:${this.variante}`;
         if (!this.fondo || this.fondoClave !== clave) {
             this.fondo = this.crearFondo();
             this.fondoClave = clave;
@@ -265,17 +295,32 @@ export class TacticaPenalVista {
         }
         // Líneas: de gol, área chica (lados que se abren hacia la cámara) y punto penal
         c.strokeStyle = 'rgba(255,255,255,0.78)'; c.lineWidth = 3 * k;
-        const lg = this.lineaGol, aw = this.arcoW;
+        const lg = this.lineaGol, aw = this.arcoW, acx = this.arcoCx, variante = this.variante;
+        if (variante === 'MEDIO') {
+            // Tarjeta: mitad de cancha (línea central y círculo), sin arco
+            const my = 0.62 * H;
+            c.beginPath(); c.moveTo(0, my); c.lineTo(W, my); c.stroke();
+            c.beginPath(); c.ellipse(W / 2, my, 0.24 * W, 0.075 * H, 0, 0, Math.PI * 2); c.stroke();
+        } else {
         c.beginPath(); c.moveTo(0, lg); c.lineTo(W, lg); c.stroke();
         const chicaY = lg + 0.085 * H;
         c.beginPath();
-        c.moveTo(W / 2 - aw * 1.25, lg); c.lineTo(W / 2 - aw * 1.45, chicaY);
-        c.lineTo(W / 2 + aw * 1.45, chicaY); c.lineTo(W / 2 + aw * 1.25, lg);
+        c.moveTo(acx - aw * 1.25, lg); c.lineTo(acx - aw * 1.45, chicaY);
+        c.lineTo(acx + aw * 1.45, chicaY); c.lineTo(acx + aw * 1.25, lg);
         c.stroke();
-        c.fillStyle = 'rgba(255,255,255,0.86)';
-        c.beginPath();
-        c.ellipse(this.punto.x, this.punto.y + this.radioBalon * 0.55 + 2.5 * k, 7 * k, 2.5 * k, 0, 0, Math.PI * 2);
-        c.fill();
+        if (variante === 'PENAL') { // punto penal solo en el penal
+            c.fillStyle = 'rgba(255,255,255,0.86)';
+            c.beginPath();
+            c.ellipse(this.punto.x, this.punto.y + this.radioBalon * 0.55 + 2.5 * k, 7 * k, 2.5 * k, 0, 0, Math.PI * 2);
+            c.fill();
+        }
+        if (variante === 'CORNER') { // arco del córner y banderín abajo a la izquierda
+            c.beginPath(); c.ellipse(0.16 * W, 0.95 * H, 0.09 * W, 0.04 * H, 0, -Math.PI / 2, 0); c.stroke();
+            c.fillStyle = '#E8E8E8'; c.fillRect(0.155 * W, 0.80 * H, 3 * k, 0.15 * H);
+            c.fillStyle = '#FF8A3D';
+            c.beginPath(); c.moveTo(0.155 * W + 3 * k, 0.80 * H); c.lineTo(0.155 * W + 34 * k, 0.815 * H);
+            c.lineTo(0.155 * W + 3 * k, 0.83 * H); c.closePath(); c.fill();
+        }
 
         // Arco: red (el fondo más alto y angosto: está más lejos) y palos
         const at = this.arcoTop, ai = this.arcoIzq;
@@ -306,6 +351,7 @@ export class TacticaPenalVista {
         c.moveTo(ai, lg); c.lineTo(ai, at); c.lineTo(ai + aw, at); c.lineTo(ai + aw, lg);
         c.stroke();
         c.restore();
+        } // fin: no MEDIO
         // Viñeta
         const vg = c.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
         vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.43)');
@@ -322,9 +368,9 @@ export class TacticaPenalVista {
     origen(v) {
         const { W, H } = this;
         switch (v.jugada) {
-            case 'FRENTE': return { x: W / 2 - 0.03 * W, y: 0.80 * H };
-            case 'CRUZADO_IZQ': return { x: 0.25 * W, y: 0.82 * H };
-            case 'CRUZADO_DER': return { x: 0.72 * W, y: 0.82 * H };
+            case 'FRENTE': return { x: W / 2 - 0.03 * W, y: 0.84 * H };
+            case 'CRUZADO_IZQ': return { x: 0.24 * W, y: 0.84 * H };
+            case 'CRUZADO_DER': return { x: 0.74 * W, y: 0.84 * H };
             default: return this.punto;
         }
     }
@@ -357,10 +403,11 @@ export class TacticaPenalVista {
     objetivo(v) {
         const { W, H, arcoW, arcoH, lineaGol } = this;
         const alto = v.alto ? 0.72 : 0.28;
-        if (v.resultado === ResultadoTiro.GOL) return { x: W / 2 + v.ladoTiro * arcoW * 0.36, y: lineaGol - arcoH * alto };
-        if (v.resultado === ResultadoTiro.ATAJO) return { x: W / 2 + v.ladoTiro * arcoW * 0.30, y: lineaGol - arcoH * alto };
-        if (v.ladoTiro === 0) return { x: W / 2, y: this.arcoTop - 0.07 * H }; // por encima del travesaño
-        return { x: W / 2 + v.ladoTiro * arcoW * 0.62, y: lineaGol - arcoH * 0.55 };
+        const cx = this.arcoCx; // = W / 2 en el penal
+        if (v.resultado === ResultadoTiro.GOL) return { x: cx + v.ladoTiro * arcoW * 0.36, y: lineaGol - arcoH * alto };
+        if (v.resultado === ResultadoTiro.ATAJO) return { x: cx + v.ladoTiro * arcoW * 0.30, y: lineaGol - arcoH * alto };
+        if (v.ladoTiro === 0) return { x: cx, y: this.arcoTop - 0.07 * H }; // por encima del travesaño
+        return { x: cx + v.ladoTiro * arcoW * 0.62, y: lineaGol - arcoH * 0.55 };
     }
 
     /** Posición y escala del balón (se achica al alejarse) */
@@ -384,7 +431,7 @@ export class TacticaPenalVista {
                 y = lerp(o.y, 0.66 * H, g) - 0.08 * H * Math.sin(Math.PI * g);
                 esc = lerp(0.42, 0.62, g);
             } else { // sigue de largo hacia la tribuna
-                x = lerp(o.x, o.x + (o.x - W / 2) * 0.35, g);
+                x = lerp(o.x, o.x + (o.x - this.arcoCx) * 0.35, g);
                 y = lerp(o.y, o.y - 0.10 * H, g);
                 esc = lerp(0.42, 0.25, g);
             }
@@ -426,12 +473,12 @@ export class TacticaPenalVista {
         const { W, H } = this;
         const alto = this.arcoH * 0.84;
         const color = v.eq === 1 ? ARQUERO2 : ARQUERO1; // el arquero es del rival
-        let x = W / 2 + 0.03 * W * Math.sin(t / 260); // se mueve en la línea mientras espera
+        let x = this.arcoCx + 0.03 * W * Math.sin(t / 260); // se mueve en la línea mientras espera
         let y = this.lineaGol;
         let giro = 0;
         const desde = PenalTiempos.PATEA + 280; // se tira cuando el balón ya viene
         if (t >= desde) {
-            x = W / 2 + 0.03 * W * Math.sin(desde / 260);
+            x = this.arcoCx + 0.03 * W * Math.sin(desde / 260);
             const e = EASE_OUT(clamp((t - desde) / 540, 0, 1));
             if (v.ladoArquero === 0) y -= 0.08 * H * Math.max(0, Math.sin(Math.PI * Math.min(e, 1))); // salta en el centro
             else {
@@ -480,7 +527,7 @@ export class TacticaPenalVista {
      * (arquero) con cara y guantes. Torso que se angosta, mangas, short con franja, medias con banda y botines.
      */
     figura(c, x, pies, alto, camiseta, short, o) {
-        const { deFrente, brazosArriba, dorsal, guantes, manosCabeza = false, zancada = 0 } = o;
+        const { deFrente, brazosArriba, dorsal, guantes, manosCabeza = false, zancada = 0, brazoTarjeta = 0, tarjeta = null } = o;
         const u = alto / 100;
         const piel = '#C68E5D', pielOscura = '#A9744A';
         const clara = luminancia(camiseta) > 0.6;
@@ -518,6 +565,10 @@ export class TacticaPenalVista {
             : manosCabeza ? [[x - 8 * u, hombroY - 15 * u], [x + 8 * u, hombroY - 15 * u]]
             : guantes ? [[x - 33 * u, pies - 66 * u], [x + 33 * u, pies - 66 * u]]
             : [[x - 25 * u, pies - 55 * u + zancada * 4 * u], [x + 25 * u, pies - 55 * u - zancada * 4 * u]];
+        if (brazoTarjeta > 0) { // árbitro: el brazo derecho sube con la tarjeta por encima de la cabeza
+            const sube = [x - 24 * u, hombroY - 32 * u];
+            manos[0] = [lerp(manos[0][0], sube[0], brazoTarjeta), lerp(manos[0][1], sube[1], brazoTarjeta)];
+        }
         c.lineCap = 'round';
         manos.forEach(([mx, my], i) => {
             const sx = x + (i === 0 ? -18 : 18) * u, sy = hombroY + 4 * u;
@@ -575,5 +626,100 @@ export class TacticaPenalVista {
             c.strokeStyle = 'rgba(255,255,255,0.27)'; c.lineWidth = 1.5 * u;
             c.beginPath(); c.ellipse(x - 1 * u, cabezaY - 5.5 * u, 5 * u, 3.5 * u, 0, 200 * Math.PI / 180, 290 * Math.PI / 180); c.stroke();
         }
+        // Tarjeta en la mano levantada (encima de todo)
+        if (tarjeta && brazoTarjeta > 0.25) {
+            const [mx, my] = manos[0];
+            c.save();
+            c.translate(mx, my); c.rotate(-8 * Math.PI / 180);
+            c.globalAlpha = clamp((brazoTarjeta - 0.25) / 0.3, 0, 1);
+            c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 5 * u;
+            c.fillStyle = tarjeta; rr(-6 * u, -20 * u, 6 * u, -2 * u, 1.5 * u);
+            c.restore();
+        }
+    }
+
+    // ─────────────────────────── Defensas (replay de gol) ───────────────────────────
+    /** Dos rivales entre el balón y el arco que se lanzan a bloquear cuando sale el remate */
+    defensas(c, v, t) {
+        if (this.variante !== 'JUGADA') return;
+        const { W, H } = this;
+        const color = v.eq === 1 ? EQUIPO2 : EQUIPO1; // son del rival
+        const e = EASE_OUT(clamp((t - PenalTiempos.PATEA + 120) / 450, 0, 1));
+        [[-1, 0.37, 0.70], [1, 0.63, 0.72]].forEach(([lado, fx, fy]) => {
+            const x = fx * W + lado * 0.05 * W * e;
+            const pies = fy * H - 0.03 * H * Math.sin(Math.PI * e);
+            c.save();
+            c.translate(x, pies); c.rotate(lado * 32 * e * Math.PI / 180); c.translate(-x, -pies);
+            this.figura(c, x, pies + 0.004 * H * Math.sin(t / 240), 0.25 * H, color, '#1C2433',
+                { deFrente: true, brazosArriba: e > 0.2, guantes: false });
+            c.restore();
+        });
+    }
+
+    // ─────────────────────────── Escenas sin tiro (tarjeta / córner) ───────────────────────────
+    /** Cámara fija con acercamiento lento; el cuadro nunca se sale del fondo */
+    camaraFija(c, cx, cy, z) {
+        const { W, H } = this;
+        const mx = W / (2 * z), my = H / (2 * z);
+        c.translate(W / 2, H / 2);
+        c.scale(z, z);
+        c.translate(-clamp(cx, mx, W - mx), -clamp(cy, my, H - my));
+    }
+
+    dibujarEscena(c, v, t) {
+        const { W, H } = this;
+        c.save();
+        if (v.escena === 'TARJETA') {
+            // El árbitro levanta la tarjeta frente al jugador (de espaldas, con '?'); el jugador se agarra la cabeza
+            this.camaraFija(c, W / 2, 0.58 * H, lerp(1, 1.07, EASE_IN_OUT(clamp(t / EscenaTiempos.TARJETA, 0, 1))));
+            c.drawImage(this.obtenerFondo(), 0, 0, W, H);
+            const sube = EASE_OUT(clamp((t - 650) / 450, 0, 1));
+            const tiembla = sube >= 1 ? 0.003 * H * Math.sin(t / 90) : 0;
+            c.fillStyle = 'rgba(0,0,0,0.35)';
+            c.beginPath(); c.ellipse(0.60 * W, 0.97 * H, 0.07 * W, 0.018 * H, 0, 0, Math.PI * 2); c.fill();
+            this.figura(c, 0.60 * W, 0.97 * H + tiembla, 0.54 * H, '#1B1B1B', '#111111',
+                { deFrente: true, brazosArriba: false, guantes: false, brazoTarjeta: sube, tarjeta: v.tarjeta || '#FFD21F' });
+            const color = v.eq === 1 ? EQUIPO1 : EQUIPO2;
+            const protesta = t > 1250;
+            this.figura(c, 0.35 * W, 1.08 * H + (protesta ? 0 : 0.004 * H * Math.sin(t / 300)), 0.80 * H, color, '#1C2433',
+                { deFrente: false, dorsal: v.dorsal, guantes: false, manosCabeza: protesta });
+        } else if (v.escena === 'CORNER') {
+            const T = EscenaTiempos;
+            const vuelo = clamp((t - T.CORNER_PATEA) / (T.CORNER_LLEGA - T.CORNER_PATEA), 0, 1);
+            const ev = EASE_IN_OUT(vuelo);
+            this.camaraFija(c, lerp(0.40 * W, 0.62 * W, ev), lerp(0.62 * H, 0.52 * H, ev), lerp(1.12, 1.3, ev));
+            c.drawImage(this.obtenerFondo(), 0, 0, W, H);
+            const color = v.eq === 1 ? EQUIPO1 : EQUIPO2, rival = v.eq === 1 ? EQUIPO2 : EQUIPO1;
+            const cx = this.arcoCx, lg = this.lineaGol;
+            // Salto de todos cuando llega el centro
+            const j = Math.sin(Math.PI * clamp((t - T.CORNER_LLEGA + 380) / 760, 0, 1));
+            // Arquero en la línea
+            const ax = cx + 0.02 * W * Math.sin(t / 260) - 0.04 * W * j;
+            this.figura(c, ax, lg - 0.05 * H * j, this.arcoH * 0.84, v.eq === 1 ? ARQUERO2 : ARQUERO1, '#1A1A1A',
+                { deFrente: true, brazosArriba: j > 0.2, guantes: true });
+            // Defensa (de frente) y dos atacantes (de espaldas) en el área chica
+            this.figura(c, cx - 0.045 * W, lg + 0.10 * H - 0.05 * H * j, 0.21 * H, rival, '#1C2433',
+                { deFrente: true, brazosArriba: j > 0.3, guantes: false });
+            // Balón: sale del banderín en curva alta y al llegar lo despejan de cabeza hacia arriba y afuera
+            const o = { x: 0.21 * W, y: 0.90 * H }, d = { x: cx - 0.035 * W, y: lg - 0.07 * H };
+            let bx = lerp(o.x, d.x, ev), by = lerp(o.y, d.y, ev) - 0.30 * H * Math.sin(Math.PI * ev), be = lerp(1, 0.42, ev);
+            if (t > T.CORNER_LLEGA) {
+                const g = EASE_OUT(clamp((t - T.CORNER_LLEGA) / 900, 0, 1));
+                bx = d.x + 0.16 * W * g; by = d.y - 0.20 * H * Math.sin(Math.PI * 0.5 * g); be = 0.42 - 0.12 * g;
+            }
+            [[-0.11, 0.13], [0.075, 0.135]].forEach(([dx, dy]) => this.figura(c, cx + dx * W, lg + dy * H - 0.055 * H * j, 0.22 * H, color, '#1C2433',
+                { deFrente: false, dorsal: null, guantes: false, brazosArriba: j > 0.3 }));
+            this.dibujarBalon(c, bx, by, be);
+            // Cobrador (de espaldas, con '?'): corre al balón y patea
+            const e = clamp(t / T.CORNER_PATEA, 0, 1);
+            const px = lerp(0.09 * W, 0.17 * W, EASE_IN(e));
+            const corre = e > 0.05 && e < 0.99;
+            this.figura(c, px, lerp(1.10 * H, 1.04 * H, EASE_IN(e)) - (corre ? 0.01 * H * Math.abs(Math.sin(t / 70)) : 0), 0.60 * H,
+                color, '#1C2433', { deFrente: false, dorsal: v.dorsal, guantes: false, zancada: corre ? Math.sin(t / 70) : 0 });
+        }
+        c.restore();
     }
 }
+
+/** Duración de las escenas sin tiro (ms desde que aparecen; el fundido de salida va aparte) */
+export const EscenaTiempos = { TARJETA: 3300, CORNER: 3600, CORNER_PATEA: 1000, CORNER_LLEGA: 2200 };

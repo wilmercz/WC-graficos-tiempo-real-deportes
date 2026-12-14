@@ -1,5 +1,5 @@
 import { clasificarAlineacion, LOGO_MEDIO_URL } from './alineacion-utils.js';
-import { TacticaPenalVista, PenalTiempos, ResultadoTiro } from './tactica-penal-vista.js';
+import { TacticaPenalVista, PenalTiempos, ResultadoTiro, EscenaTiempos } from './tactica-penal-vista.js';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -1369,7 +1369,7 @@ class PanelTactica {
             ladoTiro = azar([-1, 0, 1]);
             ladoArquero = resultado === ResultadoTiro.ATAJO ? ladoTiro : azar([-1, 0, 1]);
         }
-        const rotulo = { titulo: 'REPLAY', nota: esPenal ? 'PENAL · RECREACIÓN' : 'RECREACIÓN' };
+        const rotulo = { titulo: 'REPLAY', nota: esPenal ? 'PENAL · RECREACIÓN' : 'GOL · RECREACIÓN' };
 
         try {
             await this.cortinaReplay(cortina, true);
@@ -1385,6 +1385,38 @@ class PanelTactica {
             vista.detener();
             cortina.classList.remove('tapa', 'abre');
         }
+    }
+
+    /** Mismas condiciones que el replay: táctica visible, sin doble pantalla ni tanda, no apagado */
+    dramaPermitido() {
+        const d = this.currentData || {};
+        if (!this.replayAuto || d.TACTICA_REPLAY_AUTO === false || d.TACTICA_REPLAY_AUTO === 'false') return false;
+        return !this.doblePantalla && !this.penalesTandaActiva && this.container.classList.contains('visible');
+    }
+
+    /**
+     * Escena dramatizada SIN cortina (tarjeta, córner): la vista en primera persona aparece con su fundido,
+     * dura lo suyo y se va. Va por la cola, así nunca se pisa con un gol o un córner.
+     */
+    async escenaDramatizada(v, duracion) {
+        if (!this.dramaPermitido() || !this.vistaPenal) return;
+        try {
+            this.vistaPenal.mostrar(v);
+            await this.sleep(duracion);
+            this.vistaPenal.ocultar();
+            await this.sleep(PenalTiempos.FUNDIDO + 40);
+        } catch (e) {
+            console.warn('⚠️ Escena dramatizada:', e);
+        }
+        this.vistaPenal.detener();
+    }
+
+    /** Tarjeta: el árbitro la levanta frente al jugador, DESPUÉS de la animación de siempre (3.2 s) */
+    dramaTarjeta(eq, tipo) {
+        setTimeout(() => this.encolar(() => this.escenaDramatizada({
+            escena: 'TARJETA', eq, dorsal: '?', tarjeta: tipo === 'roja' ? '#E53935' : '#FFD21F',
+            rotulo: { titulo: tipo === 'roja' ? 'TARJETA ROJA' : 'TARJETA AMARILLA', nota: 'RECREACIÓN' }
+        }, EscenaTiempos.TARJETA)), 3300);
     }
 
     /** tapar = el logo crece con el fondo blanco hasta cubrir la cancha; si no, se abre y desaparece */
@@ -1842,11 +1874,11 @@ class PanelTactica {
         if (subio('ESQUINAS1')) this.encolar(() => this.secuenciaCorner(1, actual.TACTICA_ESQUINA_BANDA));
         if (subio('ESQUINAS2')) this.encolar(() => this.secuenciaCorner(2, actual.TACTICA_ESQUINA_BANDA));
 
-        if (subio('TAMARILLAS1')) this.mostrarTarjeta(1, 'amarilla');
-        if (subio('TAMARILLAS2')) this.mostrarTarjeta(2, 'amarilla');
+        if (subio('TAMARILLAS1')) { this.mostrarTarjeta(1, 'amarilla'); this.dramaTarjeta(1, 'amarilla'); }
+        if (subio('TAMARILLAS2')) { this.mostrarTarjeta(2, 'amarilla'); this.dramaTarjeta(2, 'amarilla'); }
 
-        if (subio('TROJAS1')) { this.mostrarTarjeta(1, 'roja'); this.encolar(() => this.secuenciaExpulsion(1)); }
-        if (subio('TROJAS2')) { this.mostrarTarjeta(2, 'roja'); this.encolar(() => this.secuenciaExpulsion(2)); }
+        if (subio('TROJAS1')) { this.mostrarTarjeta(1, 'roja'); this.encolar(() => this.secuenciaExpulsion(1)); this.dramaTarjeta(1, 'roja'); }
+        if (subio('TROJAS2')) { this.mostrarTarjeta(2, 'roja'); this.encolar(() => this.secuenciaExpulsion(2)); this.dramaTarjeta(2, 'roja'); }
     }
 
     /** Cola simple: evita que dos secuencias (gol + córner, etc.) se pisen entre sí */
@@ -2091,6 +2123,10 @@ class PanelTactica {
         this.aplicarPosiciones(2, this.formacionDe(2));
         this.moverBalon(CENTRO_CANCHA.x, CENTRO_CANCHA.y, 1200);
         await this.sleep(1200);
+
+        // Dramatizado del córner (sin cortina de replay)
+        await this.escenaDramatizada({ escena: 'CORNER', eq: numEquipoCobra, dorsal: '?',
+            rotulo: { titulo: 'TIRO DE ESQUINA', nota: 'RECREACIÓN' } }, EscenaTiempos.CORNER);
 
         if (this.estadoCancha === 'JUEGO') this.iniciarWander();
     }
