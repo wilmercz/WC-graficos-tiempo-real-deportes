@@ -1,6 +1,7 @@
 r"""
 Arma las páginas locales para OBS (sin internet), cada una UN solo archivo con todo adentro (CSS + JS):
-  - marcador_local.html : marcador de fútbol + animación de gol (panel-marcador / panel-gol de la web)
+  - marcador_local.html : marcador de fútbol + animación de gol + tanda de penales (panel-marcador / panel-gol /
+                          panel-penales de la web: durante la tanda, MARCADOR_PENALES, el marcador se esconde)
   - portada_local.html  : portada de fútbol a pantalla completa (panel-portada de la web)
   - marcador_basquet_local.html : marcador de básquet con cuenta regresiva (panel-marcador-basquet de la web)
   - tercios_local.html  : tercios de gol / esquina / tarjetas / jugador (panel-tercios de la web). Sus datos van
@@ -23,18 +24,20 @@ LOGO_PORTADA_LOCAL = 'logo_portada.png'
 PAGINAS = {
     'marcador_local.html': {
         'titulo': 'Marcador local',
-        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css', 'escudos-marcador-local.css'],
+        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css', 'escudos-marcador-local.css', 'panel-penales.css'],
         # Un poco más grande que en la web (1.45). En OBS se puede cambiar con CSS personalizado.
         'css_extra': ':root { --escala-principal: 1.7; }',
-        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js', 'escudos-marcador-local.js'],
-        'html': '<div id="panel-gol"></div>\n    <div id="panel-marcador" class="panel"></div>',
-        'inicio': """const db = new FuenteLocal({ MARCADOR_FUTBOL: true, MARCADOR_PENALES: false });
+        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js', 'escudos-marcador-local.js', 'panel-penales.js'],
+        'html': '<div id="panel-gol"></div>\n    <div id="panel-marcador" class="panel"></div>\n    <div id="panel-penales" class="panel"></div>',
+        # MARCADOR_PENALES lo manda VB.NET (FrmControl.PenalesTanda.vb): con la tanda sale el panel de penales
+        'inicio': """const db = new FuenteLocal({ MARCADOR_FUTBOL: true });
 const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
 configManager.initialize();
 new ScaleManager(configManager).initialize();
 new PanelGol(db).initialize();
 new PanelMarcador(configManager, db).initialize();
-new EscudosMarcadorLocal(db).initialize();""",
+new EscudosMarcadorLocal(db).initialize();
+new PanelPenales(configManager, db).initialize();""",
     },
     'portada_local.html': {
         'titulo': 'Portada local',

@@ -100,6 +100,11 @@ class PanelPenales {
     const el = document.getElementById(containerId);
     if (!el) return;
 
+    // Muerte súbita: la serie sigue creciendo después de 5 tiros; se agregan puntos para que se vean todos
+    const largo = !serieObj ? 0 : (Array.isArray(serieObj) ? serieObj.length : Object.keys(serieObj).length);
+    const cuantos = Math.max(6, largo);
+    if (el.querySelectorAll('.penal-dot').length !== cuantos) this.renderDots(containerId, cuantos);
+
     const dots = el.querySelectorAll('.penal-dot');
 
     dots.forEach(dot => {
