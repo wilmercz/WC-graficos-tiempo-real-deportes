@@ -1,0 +1,2 @@
+Carpeta del marcador local (marcador-local.html).
+VB.NET escribe aquí marcador-datos.js con el estado del partido. No se sube a GitHub.

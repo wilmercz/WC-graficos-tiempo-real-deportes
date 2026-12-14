@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARKI Deportes - Marcador local (OBS + VB.NET, sin internet)</title>
+    <!--
+        Marcador de fútbol SIN internet: el mismo diseño y la misma animación de gol que el overlay web,
+        pero los datos los manda VB.NET por el websocket de OBS (y el archivo local/marcador-datos.js).
+        En OBS: Fuente de navegador → marcar "Archivo local" → elegir este archivo; 1920 × 1080.
+        Siempre visible (lo que se ve lo decide la escena de OBS), salvo en la tanda de penales.
+    -->
+    <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/animations.css">
+    <link rel="stylesheet" href="styles/panel-marcador.css">
+    <link rel="stylesheet" href="styles/panel-gol.css">
+    <link rel="stylesheet" href="styles/festejo-gol.css">
+</head>
+<body>
+    <div id="overlay-container">
+        <div id="panel-gol"></div>
+        <div id="panel-marcador" class="panel"></div>
+    </div>
+    <script type="module">
+        import FuenteLocal from './modules/fuente-local.js';
+        import ConfigManager from './modules/config-manager.js';
+        import ScaleManager from './modules/scale-manager.js';
+        import PanelMarcador from './modules/panel-marcador.js';
+        import PanelGol from './modules/panel-gol.js';
+
+        const db = new FuenteLocal();
+        const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
+        configManager.initialize();
+        new ScaleManager(configManager).initialize();
+        new PanelGol(db).initialize();
+        new PanelMarcador(configManager, db).initialize();
+        console.log('✅ Marcador local listo: esperando datos de VB.NET');
+    </script>
+</body>
+</html>
