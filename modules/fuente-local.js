@@ -17,7 +17,9 @@ const ARCHIVO_DATOS = 'marcador_local_datos.js'; // junto a la página (VB.NET l
 const LECTURA_MS = 2000;
 
 export default class FuenteLocal {
-    constructor() {
+    /** @param {object} forzar campos que la página pone siempre (p. ej. { MOSTRAR_PORTADA: true }). */
+    constructor(forzar = {}) {
+        this.forzar = forzar;
         this.datos = null;
         this.ultima = 0;
         this.oyentes = []; // callbacks de PARTIDOACTUAL
@@ -37,7 +39,7 @@ export default class FuenteLocal {
         const ts = Number(d.ULTIMA_ACTUALIZACION) || 0;
         if (ts && ts <= this.ultima) return; // repetida o vieja
         this.ultima = ts || Date.now();
-        this.datos = d;
+        this.datos = Object.assign({}, d, this.forzar);
         if (origen === 'OBS') console.log(`📡 Marcador local (OBS): ${d.EQUIPO1} ${d.GOLES1}-${d.GOLES2} ${d.EQUIPO2} ${d.NumeroDeTiempo}`);
         const snap = { val: () => this.datos };
         this.oyentes.forEach(cb => { try { cb(snap); } catch (err) { console.error('⛔ Marcador local:', err); } });

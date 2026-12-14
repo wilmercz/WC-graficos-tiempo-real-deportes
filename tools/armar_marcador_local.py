@@ -1,17 +1,50 @@
-"""
-Arma marcador_local.html: UN solo archivo con todo adentro (CSS + JS del marcador y la animación de gol),
-para la carpeta de OBS de VB.NET (por defecto D:\\PGM TRANSMISION DEPORTES\\TABLA_POSICIONES_PGM).
-Sin módulos ni carpetas aparte: abre en OBS como "Archivo local" o con file:///.
-VB.NET escribe al lado marcador_local_datos.js (FrmControl.MarcadorLocal.vb).
+r"""
+Arma las páginas locales para OBS (sin internet), cada una UN solo archivo con todo adentro (CSS + JS):
+  - marcador_local.html : marcador de fútbol + animación de gol (panel-marcador / panel-gol de la web)
+  - portada_local.html  : portada de fútbol a pantalla completa (panel-portada de la web)
+Van en la carpeta de OBS de VB.NET (por defecto D:\PGM TRANSMISION DEPORTES\TABLA_POSICIONES_PGM).
+VB.NET escribe al lado marcador_local_datos.js (FrmControl.MarcadorLocal.vb): las dos páginas lo leen.
 
-Uso:  python tools/armar_marcador_local.py "D:\\PGM TRANSMISION DEPORTES\\TABLA_POSICIONES_PGM"
-Volver a correrlo cada vez que cambie el marcador o la animación de gol de la web.
+Uso:  python tools/armar_marcador_local.py "D:\PGM TRANSMISION DEPORTES\TABLA_POSICIONES_PGM"
+Volver a correrlo cada vez que cambie el diseño en la web o el branding (colores).
 """
 import json, os, re, sys, urllib.request
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CSS = ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css']
-JS = ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js']
+
+# Branding (colores y escala) de la web: se copia al armar, así sin internet se ve igual que el overlay web
+URL_CONFIG = 'https://futbolwc-cec45-default-rtdb.firebaseio.com/CONFIGURACION_OVERLAYWEB.json'
+LOGO_PORTADA_URL = 'https://res.cloudinary.com/dm5jp6bbj/image/upload/v1773680088/LOGO_ARKI_MEDES_BLANCO_m2otas.png'
+LOGO_PORTADA_LOCAL = 'logo_portada.png'
+
+PAGINAS = {
+    'marcador_local.html': {
+        'titulo': 'Marcador local',
+        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css'],
+        # Un poco más grande que en la web (1.45). En OBS se puede cambiar con CSS personalizado.
+        'css_extra': ':root { --escala-principal: 1.7; }',
+        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js'],
+        'html': '<div id="panel-gol"></div>\n    <div id="panel-marcador" class="panel"></div>',
+        'inicio': """const db = new FuenteLocal({ MARCADOR_FUTBOL: true, MARCADOR_PENALES: false });
+const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
+configManager.initialize();
+new ScaleManager(configManager).initialize();
+new PanelGol(db).initialize();
+new PanelMarcador(configManager, db).initialize();""",
+    },
+    'portada_local.html': {
+        'titulo': 'Portada local',
+        'css': ['main.css', 'animations.css', 'panel-portada.css'],
+        'css_extra': '',
+        'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-portada.js'],
+        'html': '<div id="panel-portada"></div>',
+        'inicio': """const db = new FuenteLocal({ MOSTRAR_PORTADA: true });
+const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
+configManager.initialize();
+new ScaleManager(configManager).initialize();
+new PanelPortada(db).initialize();""",
+    },
+}
 
 def leer(*p):
     return open(os.path.join(RAIZ, *p), encoding='utf-8').read()
@@ -24,9 +57,6 @@ def sin_modulo(src):
     assert not re.search(r'^\s*(import|export)\s', src, flags=re.M), 'quedó un import/export'
     return src
 
-# Branding (colores y escala) de la web: se copia al armar, así sin internet se ve igual que el overlay web
-URL_CONFIG = 'https://futbolwc-cec45-default-rtdb.firebaseio.com/CONFIGURACION_OVERLAYWEB.json'
-
 def branding():
     try:
         with urllib.request.urlopen(URL_CONFIG, timeout=15) as r:
@@ -36,48 +66,59 @@ def branding():
         print('⚠️ No se pudo leer el branding de Firebase (quedan los colores por defecto):', e)
         return None
 
+def bajar_logo(destino):
+    ruta = os.path.join(destino, LOGO_PORTADA_LOCAL)
+    if os.path.exists(ruta):
+        return True
+    try:
+        with urllib.request.urlopen(LOGO_PORTADA_URL, timeout=20) as r:
+            open(ruta, 'wb').write(r.read())
+        print('Logo de la portada copiado:', ruta)
+        return True
+    except Exception as e:
+        print('⚠️ No se pudo bajar el logo de la portada (queda el link de internet):', e)
+        return False
+
 def armar(destino):
     marca = branding()
     if marca: print('Branding:', marca.get('COLORES'))
-    css = '\n'.join(f'/* ── {f} ── */\n' + leer('styles', f) for f in CSS)
-    js = '\n'.join(f'// ── {f} ──\n' + sin_modulo(leer('modules', f)) for f in JS)
-    html = f"""<!DOCTYPE html>
+    logo_local = bajar_logo(destino)
+    for nombre, pag in PAGINAS.items():
+        css = '\n'.join(f'/* ── {f} ── */\n' + leer('styles', f) for f in pag['css']) + '\n' + pag['css_extra']
+        js = '\n'.join(f'// ── {f} ──\n' + sin_modulo(leer('modules', f)) for f in pag['js'])
+        if logo_local:
+            js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)
+        html = f"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>ARKI Deportes - Marcador local (OBS + VB.NET, sin internet)</title>
+<title>ARKI Deportes - {pag['titulo']} (OBS + VB.NET, sin internet)</title>
 <!-- ARCHIVO GENERADO por arki-deportes-overlay/tools/armar_marcador_local.py: no editar a mano.
      OBS: Fuente de navegador → "Archivo local" → este archivo; 1920 × 1080.
-     Los datos los manda VB.NET (casilla ChMarcadorHtmlLocal): por OBS al instante y en marcador_local_datos.js.
-     Hasta que VB.NET mande un partido no se ve nada. -->
+     Los datos los manda VB.NET (casilla ChMarcadorHtmlLocal en Ajustes): por OBS al instante y en
+     marcador_local_datos.js. Hasta que VB.NET mande un partido no se ve nada. -->
 <style>
 {css}
 </style>
 </head>
 <body>
 <div id="overlay-container">
-    <div id="panel-gol"></div>
-    <div id="panel-marcador" class="panel"></div>
+    {pag['html']}
 </div>
 <script>
 window.__ARKI_CONFIG_LOCAL = {json.dumps(marca, ensure_ascii=False)};
 (function () {{
 {js}
-const db = new FuenteLocal();
-const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
-configManager.initialize();
-new ScaleManager(configManager).initialize();
-new PanelGol(db).initialize();
-new PanelMarcador(configManager, db).initialize();
-console.log('✅ Marcador local listo: esperando datos de VB.NET');
+{pag['inicio']}
+console.log('✅ {pag['titulo']} lista: esperando datos de VB.NET');
 }})();
 </script>
 </body>
 </html>
 """
-    ruta = os.path.join(destino, 'marcador_local.html')
-    open(ruta, 'w', encoding='utf-8', newline='\r\n').write(html)
-    print('Escrito:', ruta)
+        ruta = os.path.join(destino, nombre)
+        open(ruta, 'w', encoding='utf-8', newline='\r\n').write(html)
+        print('Escrito:', ruta)
 
 if __name__ == '__main__':
     armar(sys.argv[1] if len(sys.argv) > 1 else r'D:\PGM TRANSMISION DEPORTES\TABLA_POSICIONES_PGM')
