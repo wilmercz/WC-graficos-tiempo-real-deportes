@@ -6,6 +6,9 @@ Arma las páginas locales para OBS (sin internet), cada una UN solo archivo con 
   - marcador_basquet_local.html : marcador de básquet con cuenta regresiva (panel-marcador-basquet de la web)
   - tercios_local.html  : tercios de gol / esquina / tarjetas / jugador (panel-tercios de la web). Sus datos van
                           aparte: evento 'arki-tercio' y tercio_local_datos.js (VB.NET: EnviarTercioLocal)
+  - resumen_final_local.html : resumen final a pantalla completa con escudos (diseño nuevo, resumen-final-local.*;
+                          todavía no está en la web). Datos aparte: evento 'arki-resumen' y resumen_final_datos.js
+                          (VB.NET: FrmControl.ResumenFinalLocal.vb)
 Van en la carpeta de OBS de VB.NET (por defecto D:\PGM TRANSMISION DEPORTES\TABLA_POSICIONES_PGM).
 VB.NET escribe al lado marcador_local_datos.js (FrmControl.MarcadorLocal.vb): las dos páginas lo leen.
 
@@ -76,6 +79,18 @@ const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLA
 configManager.initialize();
 new ScaleManager(configManager).initialize();
 new PanelTercios(db).initialize();""",
+    },
+    'resumen_final_local.html': {
+        'titulo': 'Resumen final local',
+        'css': ['main.css', 'resumen-final-local.css'],
+        'css_extra': '',
+        'js': ['fuente-local.js', 'config-manager.js', 'resumen-final-local.js'],
+        'html': '<div id="resumen-local"></div>',
+        # La vigencia (no repetir un resumen viejo al abrir la página) la maneja resumen-final-local.js
+        'inicio': """const db = new FuenteLocal({}, { evento: 'arki-resumen', archivo: 'resumen_final_datos.js', funcion: '__arkiResumenLocal' });
+const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
+configManager.initialize();
+new ResumenFinalLocal(db).initialize();""",
     },
 }
 
