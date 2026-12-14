@@ -1,48 +1,34 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * RESUMEN FINAL LOCAL (resumen_final_local.html, OBS + VB.NET sin internet)
+ * RESUMEN FINAL — VISTA (diseño con escudos)
  * ═══════════════════════════════════════════════════════════════════════════
- * Diseño nuevo (todavía no está en la web ni en Arki Live): pantalla completa con los escudos, el marcador,
- * penales, ganador (o campeón en la final), goleadores y barras comparativas, con los colores del branding.
+ * Pantalla completa con los escudos, el marcador, penales, ganador (o campeón en la final), goleadores y barras
+ * comparativas, con los colores del branding (styles/resumen-final.css). Solo dibuja: los datos se los dan
+ *  - la web overlay: panel-resumen-final.js (PARTIDOACTUAL + Goles del partido en Firebase)
+ *  - OBS sin internet: resumen-final-local.js (VB.NET, evento 'arki-resumen' / resumen_final_datos.js)
+ * Arki Live tiene el mismo diseño dibujado en Android (ResumenRenderer.kt).
  *
- * Datos: VB.NET (FrmControl.ResumenFinalLocal.vb) por el evento 'arki-resumen' y resumen_final_datos.js.
- *   MOSTRAR_RESUMENFINAL, RESUMEN_TIMESTAMP (ms), RESUMEN_DURACION_MS (-1 = hasta que lo apaguen),
- *   RESUMEN_TITULO, CAMPEONATO, ESTADIO, LUGAR, FECHA, EQUIPO1/2, GOLES1/2, HUBO_PENALES, PENALES1/2,
+ * Datos (d): RESUMEN_TITULO, CAMPEONATO, ESTADIO, LUGAR, FECHA, EQUIPO1/2, GOLES1/2, HUBO_PENALES, PENALES1/2,
  *   ESCUDO1_URL/ESCUDO2_URL, GANADOR (0 empate, 1, 2), ES_FINAL, GENERO, ESQUINAS1/2, TAMARILLAS1/2, TROJAS1/2,
  *   GOLEADORES1/2: [{ MINUTO, JUGADOR, NUMERO }].
- * Al abrir o recargar la página no repite un resumen que ya terminó (por RESUMEN_TIMESTAMP + duración).
  */
 
 const MAX_GOLEADORES = 4; // por equipo (un jugador con varios goles cuenta una vez); el resto: "+N más"
+// La página local (armar_marcador_local.py) cambia este link por logo_portada.png
+const LOGO_RESUMEN_URL = 'https://res.cloudinary.com/dm5jp6bbj/image/upload/v1773680088/LOGO_ARKI_MEDES_BLANCO_m2otas.png';
 
-export default class ResumenFinalLocal {
-    constructor(db) {
-        this.db = db;
-        this.el = document.getElementById('resumen-local');
+export default class ResumenFinalVista {
+    /** @param {HTMLElement} el contenedor a pantalla completa (se le agrega la clase rl-raiz). */
+    constructor(el) {
+        this.el = el;
+        this.el.classList.add('rl-raiz');
         this.visible = false;
         this.timerOcultar = null;
         this.timerSalida = null;
-        this.ultimoTs = 0;
     }
 
-    initialize() {
-        this.db.ref('/ARKI_DEPORTES/PARTIDOACTUAL').on('value', (snap) => this.recibir(snap.val()));
-    }
-
-    recibir(d) {
-        if (!d) return;
-        const mostrar = d.MOSTRAR_RESUMENFINAL === true || d.MOSTRAR_RESUMENFINAL === 'true';
-        const ts = Number(d.RESUMEN_TIMESTAMP) || 0;
-        const duracion = Number(d.RESUMEN_DURACION_MS) || 20000;
-        const restante = duracion < 0 ? Infinity : duracion - (Date.now() - ts);
-
-        if (!mostrar || restante <= 400) { this.ocultar(); return; }
-        if (this.visible && ts === this.ultimoTs) return; // el mismo resumen (llegó por OBS y por el archivo)
-        this.ultimoTs = ts;
-        this.mostrar(d, restante);
-    }
-
-    mostrar(d, restanteMs) {
+    /** Muestra el resumen; se esconde solo a los restanteMs (Infinity = hasta ocultar()). */
+    mostrar(d, restanteMs = Infinity) {
         clearTimeout(this.timerOcultar);
         clearTimeout(this.timerSalida);
         this.el.innerHTML = this.armar(d);
@@ -51,17 +37,19 @@ export default class ResumenFinalLocal {
         void this.el.offsetWidth; // que el navegador pinte el estado inicial antes de animar
         this.el.classList.add('activo');
         this.visible = true;
+        document.body.classList.add('rl-en-pantalla');
         this.ajustarNombres();
         this.ajustarAlto();
         this.contarGoles(d);
         if (restanteMs !== Infinity) this.timerOcultar = setTimeout(() => this.ocultar(), restanteMs);
-        console.log('🏆 Resumen final local:', d.EQUIPO1, d.GOLES1, '-', d.GOLES2, d.EQUIPO2);
+        console.log('🏆 Resumen final:', d.EQUIPO1, d.GOLES1, '-', d.GOLES2, d.EQUIPO2);
     }
 
     ocultar() {
         clearTimeout(this.timerOcultar);
         if (!this.visible) return;
         this.visible = false;
+        document.body.classList.remove('rl-en-pantalla');
         this.el.classList.add('saliendo');
         this.timerSalida = setTimeout(() => {
             this.el.classList.remove('activo', 'saliendo');
@@ -124,7 +112,7 @@ export default class ResumenFinalLocal {
         ${esFinal && ganador ? confeti() : ''}
         <div class="rl-escena">
             <header class="rl-cabecera">
-                <img class="rl-logo" src="logo_portada.png" alt="" onerror="this.remove()">
+                <img class="rl-logo" src="${LOGO_RESUMEN_URL}" alt="" onerror="this.remove()">
                 <div class="rl-titulo"><span>${esc(d.RESUMEN_TITULO || 'FINAL DEL PARTIDO')}</span></div>
                 ${d.CAMPEONATO ? `<div class="rl-campeonato">${esc(d.CAMPEONATO)}</div>` : ''}
             </header>

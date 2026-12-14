@@ -1,11 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   RESUMEN FINAL LOCAL (resumen_final_local.html) — diseño nuevo con escudos
+   RESUMEN FINAL — diseño con escudos (web overlay: panel-resumen-final; OBS sin internet: resumen_final_local.html)
    Colores del branding: --color-secundario (fondo/acento), --color-primario (claros), --color-terciario (oscuro).
-   Tamaño en OBS: CSS personalizado → :root { --resumen-escala: 0.9; }
+   Tamaño en OBS: CSS personalizado → :root { --resumen-escala: 0.9; }   Fondo: --resumen-fondo-opacidad
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
     --resumen-escala: 1;
+    --resumen-fondo-opacidad: 0.9;   /* 0.9 = se ve un poco la cámara detrás; 1 = fondo tapado */
     --rl-acento: var(--color-secundario, #1E5EBA);
     --rl-claro: var(--color-primario, #F0FBFF);
     --rl-oscuro: var(--color-terciario, #000103);
@@ -13,7 +14,7 @@
     --rl-fuente: 'Bahnschrift', 'Segoe UI', 'Arial Narrow', Arial, sans-serif;
 }
 
-#resumen-local {
+.rl-raiz {
     position: absolute;
     inset: 0;
     display: none;
@@ -381,33 +382,33 @@
 }
 
 /* ═══ Entrada (con .activo) ═════════════════════════════════════════════ */
-#resumen-local.activo .rl-fondo { animation: rl-aparecer .7s ease-out forwards; }
-#resumen-local.activo .rl-barrido { animation: rl-barrer 1.6s ease-in-out .5s forwards, rl-barrer 1.6s ease-in-out 7s; }
-#resumen-local.activo .rl-logo { animation: rl-caer .6s cubic-bezier(.2,1.4,.4,1) .35s forwards; }
-#resumen-local.activo .rl-titulo { animation: rl-abrir .6s cubic-bezier(.2,1.3,.4,1) .5s forwards; }
-#resumen-local.activo .rl-campeonato { animation: rl-subir .5s ease-out .75s forwards; }
-#resumen-local.activo .rl-equipo { animation: rl-llegar .8s cubic-bezier(.16,1.25,.4,1) .7s forwards; }
-#resumen-local.activo .rl-estado { animation: rl-subir .4s ease-out 1s forwards; }
-#resumen-local.activo .rl-marcador { animation: rl-estallar .6s cubic-bezier(.2,1.5,.4,1) .95s forwards; }
-#resumen-local.activo .rl-penales { animation: rl-bajar .45s ease-out 1.9s forwards; }
-#resumen-local.activo .rl-insignia { animation: rl-sello .5s cubic-bezier(.2,1.6,.4,1) 2.1s forwards; }
-#resumen-local.activo .rl-goles-eje span { animation: rl-estallar .45s ease-out 2.2s forwards; }
-#resumen-local.activo .rl-goleador,
-#resumen-local.activo .rl-sin-goles { animation: rl-deslizar .45s ease-out calc(2.3s + var(--i, 0) * .12s) forwards; }
-#resumen-local.activo .rl-stats { animation: rl-subir-caja .6s ease-out 2.8s forwards; }
-#resumen-local.activo .rl-barra b { animation: rl-llenar .9s cubic-bezier(.3,.9,.3,1) calc(3.2s + var(--i, 0) * .15s) forwards; }
-#resumen-local.activo .rl-stat:nth-child(1) .rl-barra b { --i: 0; }
-#resumen-local.activo .rl-stat:nth-child(2) .rl-barra b { --i: 1; }
-#resumen-local.activo .rl-stat:nth-child(3) .rl-barra b { --i: 2; }
-#resumen-local.activo .rl-pie { animation: rl-subir .5s ease-out 3.4s forwards; }
+.rl-raiz.activo .rl-fondo { animation: rl-aparecer .7s ease-out forwards; }
+.rl-raiz.activo .rl-barrido { animation: rl-barrer 1.6s ease-in-out .5s forwards, rl-barrer 1.6s ease-in-out 7s; }
+.rl-raiz.activo .rl-logo { animation: rl-caer .6s cubic-bezier(.2,1.4,.4,1) .35s forwards; }
+.rl-raiz.activo .rl-titulo { animation: rl-abrir .6s cubic-bezier(.2,1.3,.4,1) .5s forwards; }
+.rl-raiz.activo .rl-campeonato { animation: rl-subir .5s ease-out .75s forwards; }
+.rl-raiz.activo .rl-equipo { animation: rl-llegar .8s cubic-bezier(.16,1.25,.4,1) .7s forwards; }
+.rl-raiz.activo .rl-estado { animation: rl-subir .4s ease-out 1s forwards; }
+.rl-raiz.activo .rl-marcador { animation: rl-estallar .6s cubic-bezier(.2,1.5,.4,1) .95s forwards; }
+.rl-raiz.activo .rl-penales { animation: rl-bajar .45s ease-out 1.9s forwards; }
+.rl-raiz.activo .rl-insignia { animation: rl-sello .5s cubic-bezier(.2,1.6,.4,1) 2.1s forwards; }
+.rl-raiz.activo .rl-goles-eje span { animation: rl-estallar .45s ease-out 2.2s forwards; }
+.rl-raiz.activo .rl-goleador,
+.rl-raiz.activo .rl-sin-goles { animation: rl-deslizar .45s ease-out calc(2.3s + var(--i, 0) * .12s) forwards; }
+.rl-raiz.activo .rl-stats { animation: rl-subir-caja .6s ease-out 2.8s forwards; }
+.rl-raiz.activo .rl-barra b { animation: rl-llenar .9s cubic-bezier(.3,.9,.3,1) calc(3.2s + var(--i, 0) * .15s) forwards; }
+.rl-raiz.activo .rl-stat:nth-child(1) .rl-barra b { --i: 0; }
+.rl-raiz.activo .rl-stat:nth-child(2) .rl-barra b { --i: 1; }
+.rl-raiz.activo .rl-stat:nth-child(3) .rl-barra b { --i: 2; }
+.rl-raiz.activo .rl-pie { animation: rl-subir .5s ease-out 3.4s forwards; }
 
 /* ═══ Salida ════════════════════════════════════════════════════════════ */
-#resumen-local.saliendo .rl-escena { transition: opacity .6s ease-in, transform .6s ease-in; opacity: 0; transform: translate(-50%, -50%) scale(calc(var(--resumen-escala) * .92)); }
-#resumen-local.saliendo .rl-fondo { animation: none; opacity: 1; transform: none; transition: opacity .8s ease-in .1s; opacity: 0; }
-#resumen-local.saliendo .rl-confeti { display: none; }
+.rl-raiz.saliendo .rl-escena { transition: opacity .6s ease-in, transform .6s ease-in; opacity: 0; transform: translate(-50%, -50%) scale(calc(var(--resumen-escala) * .92)); }
+.rl-raiz.saliendo .rl-fondo { animation: none; opacity: var(--resumen-fondo-opacidad); transform: none; transition: opacity .8s ease-in .1s; opacity: 0; }
+.rl-raiz.saliendo .rl-confeti { display: none; }
 
 /* ═══ Animaciones ═══════════════════════════════════════════════════════ */
-@keyframes rl-aparecer { to { opacity: 1; transform: scale(1); } }
+@keyframes rl-aparecer { to { opacity: var(--resumen-fondo-opacidad); transform: scale(1); } }
 @keyframes rl-barrer { from { left: -40%; } to { left: 120%; } }
 @keyframes rl-caer { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
 @keyframes rl-abrir { to { opacity: 1; transform: none; } }
@@ -427,3 +428,9 @@
     0% { opacity: 1; transform: translate(0, 0) rotate(0); }
     100% { opacity: .9; transform: translate(var(--deriva), 1150px) rotate(var(--giro)); }
 }
+
+/* Mientras el resumen está en pantalla (misma página), los demás paneles se esconden */
+body.rl-en-pantalla #panel-marcador,
+body.rl-en-pantalla #panel-penales,
+body.rl-en-pantalla #panel-tercios,
+body.rl-en-pantalla #panel-logos { opacity: 0 !important; transition: opacity .4s; }
