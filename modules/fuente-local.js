@@ -7,13 +7,13 @@
  * manda VB.NET desde la misma computadora, por dos caminos:
  *  1. Al instante: por el websocket de OBS (CallVendorRequest obs-browser → emit_event). OBS se lo
  *     entrega a la página como un evento de window llamado 'arki-marcador' (event.detail = datos).
- *  2. Respaldo: VB.NET también escribe local/marcador-datos.js. La página lo lee al abrir y cada 2 s
+ *  2. Respaldo: VB.NET también escribe marcador_local_datos.js (misma carpeta). La página lo lee al abrir y cada 2 s
  *     (si OBS recarga la fuente o si el evento no llegó, igual se pone al día).
  * Solo se aplica una foto más nueva que la anterior (ULTIMA_ACTUALIZACION).
  */
 
 const RUTA_PARTIDO = '/ARKI_DEPORTES/PARTIDOACTUAL';
-const ARCHIVO_DATOS = 'local/marcador-datos.js';
+const ARCHIVO_DATOS = 'marcador_local_datos.js'; // junto a la página (VB.NET lo escribe ahí)
 const LECTURA_MS = 2000;
 
 export default class FuenteLocal {
