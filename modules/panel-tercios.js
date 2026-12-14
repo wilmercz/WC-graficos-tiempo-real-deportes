@@ -97,6 +97,9 @@ class PanelTercios {
                 console.log(`📢 PanelTercios: Ejecutando acción - "${actionText}" (justoActivado: ${justoActivado}, contenidoNuevo: ${contenidoNuevo})`);
                 this.lastActionText = actionText;
                 this.lastActionTimestamp = actionTimestamp;
+                // Duración opcional (VB.NET local): ms > 0, o -1 = queda hasta que lo apaguen. Sin el campo: 8 s.
+                const dur = Number(data.TERCIO_DURACION_MS);
+                this.displayDuration = Number.isFinite(dur) && dur !== 0 ? dur : 8000;
                 this.showAction(actionText, audioUrl);
             }
 
@@ -163,6 +166,9 @@ class PanelTercios {
         if (this.hideTimeout) clearTimeout(this.hideTimeout);
 
         this.container.classList.add('visible');
+
+        // Sin auto apagado: queda hasta que llegue MOSTRAR_TERCIO = false
+        if (this.displayDuration < 0) return;
 
         // Programar el apagado automático en Firebase tras 8 segundos
         this.hideTimeout = setTimeout(() => {

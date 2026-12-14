@@ -51,7 +51,8 @@ export default class FuenteLocal {
         this.ultima = ts || Date.now();
         this.datos = Object.assign({}, d, this.forzar);
         // Tercio viejo (p. ej. el que quedó en el archivo al abrir la página): llega apagado
-        if (this.vigenciaMs && Date.now() - (Number(d.ACCION_TIMESTAMP) || 0) > this.vigenciaMs) this.datos.MOSTRAR_TERCIO = false;
+        // (los de producción, TERCIO_DURACION_MS = -1, quedan hasta que VB.NET los apague: esos sí se vuelven a ver)
+        if (this.vigenciaMs && Number(d.TERCIO_DURACION_MS) >= 0 && Date.now() - (Number(d.ACCION_TIMESTAMP) || 0) > this.vigenciaMs) this.datos.MOSTRAR_TERCIO = false;
         if (origen === 'OBS') console.log(`📡 Local (OBS, ${this.evento}):`, d.ACCION_JUGADA_MINUTO || `${d.EQUIPO1} ${d.GOLES1}-${d.GOLES2} ${d.EQUIPO2} ${d.NumeroDeTiempo}`);
         const snap = { val: () => this.datos };
         this.oyentes.forEach(cb => { try { cb(snap); } catch (err) { console.error('⛔ Marcador local:', err); } });
