@@ -7,7 +7,7 @@ VB.NET escribe al lado marcador_local_datos.js (FrmControl.MarcadorLocal.vb).
 Uso:  python tools/armar_marcador_local.py "D:\\PGM TRANSMISION DEPORTES\\TABLA_POSICIONES_PGM"
 Volver a correrlo cada vez que cambie el marcador o la animación de gol de la web.
 """
-import os, re, sys
+import json, os, re, sys, urllib.request
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSS = ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css']
@@ -24,7 +24,21 @@ def sin_modulo(src):
     assert not re.search(r'^\s*(import|export)\s', src, flags=re.M), 'quedó un import/export'
     return src
 
+# Branding (colores y escala) de la web: se copia al armar, así sin internet se ve igual que el overlay web
+URL_CONFIG = 'https://futbolwc-cec45-default-rtdb.firebaseio.com/CONFIGURACION_OVERLAYWEB.json'
+
+def branding():
+    try:
+        with urllib.request.urlopen(URL_CONFIG, timeout=15) as r:
+            cfg = json.load(r) or {}
+        return {k: cfg[k] for k in ('COLORES', 'ESCALA_GLOBAL', 'ANIMACIONES', 'BRANDING_ACTIVO') if k in cfg}
+    except Exception as e:
+        print('⚠️ No se pudo leer el branding de Firebase (quedan los colores por defecto):', e)
+        return None
+
 def armar(destino):
+    marca = branding()
+    if marca: print('Branding:', marca.get('COLORES'))
     css = '\n'.join(f'/* ── {f} ── */\n' + leer('styles', f) for f in CSS)
     js = '\n'.join(f'// ── {f} ──\n' + sin_modulo(leer('modules', f)) for f in JS)
     html = f"""<!DOCTYPE html>
@@ -46,6 +60,7 @@ def armar(destino):
     <div id="panel-marcador" class="panel"></div>
 </div>
 <script>
+window.__ARKI_CONFIG_LOCAL = {json.dumps(marca, ensure_ascii=False)};
 (function () {{
 {js}
 const db = new FuenteLocal();

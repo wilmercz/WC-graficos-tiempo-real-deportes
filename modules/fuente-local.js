@@ -63,7 +63,9 @@ export default class FuenteLocal {
                 } else if (ruta === '.info/serverTimeOffset') {
                     cb({ val: () => 0 }); // misma computadora que VB.NET: sin desfase de hora
                 } else {
-                    cb({ val: () => null }); // configuración: colores por defecto
+                    // Configuración (colores del branding): la que se copió de Firebase al armar la página
+                    // (tools/armar_marcador_local.py); si no hay, los colores por defecto
+                    cb({ val: () => window.__ARKI_CONFIG_LOCAL || null });
                 }
             },
             off() {},
