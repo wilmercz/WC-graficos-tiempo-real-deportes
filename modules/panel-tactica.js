@@ -1400,6 +1400,9 @@ class PanelTactica {
      */
     async escenaDramatizada(v, duracion) {
         if (!this.dramaPermitido() || !this.vistaPenal) return;
+        // Tarjetas y córner tienen además su propio interruptor (el replay del gol/penal no depende de este)
+        const d = this.currentData || {};
+        if (d.TACTICA_RECREACION_TARJETAS_ESQUINAS === false || d.TACTICA_RECREACION_TARJETAS_ESQUINAS === 'false') return;
         try {
             this.vistaPenal.mostrar(v);
             await this.sleep(duracion);
