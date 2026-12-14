@@ -146,8 +146,9 @@ class PanelSimultaneo {
         const m = this.maestra || {};
         const nombre1 = (m.EQUIPO1 || n.EQUIPO1 || 'EQUIPO 1').toString().toUpperCase();
         const nombre2 = (m.EQUIPO2 || n.EQUIPO2 || 'EQUIPO 2').toString().toUpperCase();
-        const escudo1 = n.ESCUDO1_URL || m.BANDERAEQUIPO1_COLOR || m.BANDERAEQUIPO1 || '';
-        const escudo2 = n.ESCUDO2_URL || m.BANDERAEQUIPO2_COLOR || m.BANDERAEQUIPO2 || '';
+        // Escudos en NEGATIVO (la tarjeta es oscura); el de color solo si no hay negativo
+        const escudo1 = n.ESCUDO1_URL || m.BANDERAEQUIPO1 || m.BANDERAEQUIPO1_COLOR || '';
+        const escudo2 = n.ESCUDO2_URL || m.BANDERAEQUIPO2 || m.BANDERAEQUIPO2_COLOR || '';
         const periodo = String(m.NumeroDeTiempo || '0T').toUpperCase();
         return {
             nombre1, nombre2, escudo1, escudo2, periodo,
