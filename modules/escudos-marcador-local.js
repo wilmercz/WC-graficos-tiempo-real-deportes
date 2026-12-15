@@ -7,8 +7,10 @@
  *                                         false = negativo (va sobre una caja azul)
  *   MOSTRAR_ESCUDOS_MARCADOR            : casilla ChkBanderas de VB.NET (false = sin escudos)
  * Si ninguno de los dos equipos tiene escudo, el marcador queda como siempre.
+ * En la web (14/12, aprobado): sin MARCADOR_ESCUDO* usa ESCUDOn_COLOR_URL / ESCUDOn_URL de la nube en círculo claro,
+ * y respeta MOSTRAR_ESCUDOS si no llega MOSTRAR_ESCUDOS_MARCADOR.
  */
-class EscudosMarcadorLocal {
+export default class EscudosMarcadorLocal {
     constructor(db) {
         this.db = db;
         this.cajas = null;
@@ -50,9 +52,12 @@ class EscudosMarcadorLocal {
 
     actualizar(d) {
         if (!d) return;
-        const e1 = (d.MARCADOR_ESCUDO1 || '').trim();
-        const e2 = (d.MARCADOR_ESCUDO2 || '').trim();
-        const mostrar = d.MOSTRAR_ESCUDOS_MARCADOR !== false && (e1 || e2);
+        const url = (n) => String(d[`MARCADOR_ESCUDO${n}`] || d[`ESCUDO${n}_COLOR_URL`] || d[`ESCUDO${n}_URL`] || '').trim();
+        const aColor = (n) => d[`MARCADOR_ESCUDO${n}`] ? d[`MARCADOR_ESCUDO${n}_COLOR`] === true : true;
+        const e1 = url(1), e2 = url(2);
+        const apagados = d.MOSTRAR_ESCUDOS_MARCADOR === false ||
+            (d.MOSTRAR_ESCUDOS_MARCADOR === undefined && d.MOSTRAR_ESCUDOS === false);
+        const mostrar = !apagados && (e1 || e2);
         if (!this.cajas) {
             if (!mostrar) return;
             this.cajas = this.crearCajas();
@@ -60,7 +65,7 @@ class EscudosMarcadorLocal {
         }
         this.cajas.body.classList.toggle('con-escudos', !!mostrar);
         if (!mostrar) return;
-        this.poner(this.cajas.izq, e1, d.MARCADOR_ESCUDO1_COLOR === true);
-        this.poner(this.cajas.der, e2, d.MARCADOR_ESCUDO2_COLOR === true);
+        this.poner(this.cajas.izq, e1, aColor(1));
+        this.poner(this.cajas.der, e2, aColor(2));
     }
 }

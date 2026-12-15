@@ -41,7 +41,7 @@ const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLA
 configManager.initialize();
 new ScaleManager(configManager).initialize();
 // Sin la franja de GOL encima (14/12): el gol se festeja DENTRO del marcador (gol-local.js). Para volver a la franja,
-// quitar el comentario de la línea siguiente y poner 4500 en la espera del festejo (más abajo, FESTEJO_ESPERA).
+// quitar el comentario de la línea siguiente y poner 4000/4500 en el festejo de panel-marcador.js.
 // new PanelGol(db).initialize();
 new PanelMarcador(configManager, db).initialize();
 new EscudosMarcadorLocal(db).initialize();
@@ -155,11 +155,8 @@ def armar(destino):
             assert a in js and b in js
             js = js.replace(a, "const esFutbol = (data.DEPORTE || 'FUTBOL') === 'FUTBOL';\n        const huboGolEquipo1 = esFutbol && currentGol1 > this.lastGol1;", 1)
             js = js.replace(b, 'const huboGolEquipo2 = esFutbol && currentGol2 > this.lastGol2;', 1)
-            # Festejo del gol en la zona: 6 s (la web 4 s) para que el nombre y ¡GOOOL! alternen varias veces (gol-local.js)
-            # FESTEJO_ESPERA: sin franja de GOL el festejo empieza al instante (la web espera 4.5 s a que se vaya la franja)
-            f = "document.getElementById(`goles-${eq}`),\n                    4000), 4500);"
-            assert f in js
-            js = js.replace(f, f.replace('4000), 4500);', '7000), 150);'), 1)
+            # FESTEJO_ESPERA: 7 s al instante ya viene en panel-marcador.js (igual en la web desde el 14/12)
+            assert "7000), 150);" in js
         if logo_local:
             js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)
         html = f"""<!DOCTYPE html>

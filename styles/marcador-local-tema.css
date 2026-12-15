@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    MARCADOR DE FÚTBOL — tema "placa" (misma familia que la tanda de penales local)
-   Solo marcador_local.html: pisa los estilos de panel-marcador.css / escudos-marcador-local.css sin tocar
-   el HTML ni el JS (cronómetro, gol y festejo siguen igual). La web y Arki Live no cambian.
+   marcador_local.html y la web (desde 14/12): pisa los estilos de panel-marcador.css / escudos-marcador-local.css sin tocar
+   el HTML ni el JS (cronómetro, gol y festejo siguen igual). Arki Live: pendiente (nativo).
    Medidas a 1920×1080 antes del zoom (--escala-principal, 1.5 en la página local): ver PLAN_MARCADOR_HTML_LOCAL.md
    ═══════════════════════════════════════════════════════════════════════════ */
 

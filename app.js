@@ -15,7 +15,9 @@ import PanelLogos from './modules/panel-logos.js';
 import PanelMarcador from './modules/panel-marcador.js';
 import PanelMarcadorBasquet from './modules/panel-marcador-basquet.js';
 import PenalesLocal from './modules/penales-local.js'; // tanda con escudos (mismo diseño que marcador_local.html)
-import PanelGol from './modules/panel-gol.js'; // <-- IMPORTANTE: Importar el nuevo panel
+import PanelGol from './modules/panel-gol.js'; // franja de GOL: apagada desde el 14/12 (el gol se festeja en el marcador)
+import EscudosMarcadorLocal from './modules/escudos-marcador-local.js';
+import GolLocal from './modules/gol-local.js';
 import PanelTercios from './modules/panel-tercios.js';
 import PanelCambio from './modules/panel-cambio.js';
 import PanelPublicidad from './modules/panel-publicidad.js';
@@ -101,8 +103,11 @@ try {
 
     // Panel de Animación de Gol
     try {
-        const panelGol = new PanelGol(db);
-        panelGol.initialize();
+        // 14/12 (aprobado): sin franja de GOL encima; el gol se festeja dentro del marcador (GolLocal).
+        // Para volver a la franja: descomentar y poner 4000/4500 en el festejo de panel-marcador.js.
+        // new PanelGol(db).initialize();
+        new EscudosMarcadorLocal(db).initialize();
+        new GolLocal().initialize();
     } catch (error) {
         console.error("⛔ Error fatal iniciando PanelGol:", error);
     }

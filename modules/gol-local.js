@@ -7,7 +7,7 @@
  * del equipo (giro vertical, ~0.9 s cada uno) mientras la zona late. El rival ya se apaga (festejo-gol.js).
  * La capa va aparte (no dentro del nombre): panel-marcador.js reescribe el nombre con cada foto.
  * Además: tono de la placa según el estado (.ml-por-jugarse / .ml-finalizado, perdedor apagado al finalizar).
- * Estilos: marcador-local-tema.css (.ml-gol-capa, .ml-por-jugarse, .ml-finalizado). La web y Arki Live no cambian todavía.
+ * Estilos: marcador-local-tema.css. También en la web (app.js) desde el 14/12; Arki Live pendiente (nativo).
  */
 
 const ML_SVG_BALON = `<svg class="ml-gol-balon" viewBox="0 0 40 40" aria-hidden="true">
