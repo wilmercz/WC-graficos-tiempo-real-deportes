@@ -1,12 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    SUSTITUCIÓN — placa animada (marcador_local.html; vista en modules/cambio-vista.js)
    Branding: --color-secundario (azul de fondo/acento), --color-primario (claros), --color-terciario (oscuro).
-   Tamaño en OBS: CSS personalizado → :root { --cambio-escala: 0.9; }
+   Tamaño: 0.78 por defecto (14/12). En OBS: CSS personalizado → :root { --cambio-escala: 0.9; }
    Abajo a la derecha (los tercios van abajo a la izquierda y los penales al centro).
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-    --cambio-escala: 1;
+    --cambio-escala: 0.78; /* 14/12: 1 se veía muy grande en OBS */
     --cl-acento: var(--color-secundario, #1E5EBA);
     --cl-claro: var(--color-primario, #F0FBFF);
     --cl-oscuro: var(--color-terciario, #000103);
