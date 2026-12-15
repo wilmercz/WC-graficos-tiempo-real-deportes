@@ -1,0 +1,207 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MARCADOR DE FÚTBOL — tema "placa" (misma familia que la tanda de penales local)
+   Solo marcador_local.html: pisa los estilos de panel-marcador.css / escudos-marcador-local.css sin tocar
+   el HTML ni el JS (cronómetro, gol y festejo siguen igual). La web y Arki Live no cambian.
+   Medidas a 1920×1080 antes del zoom (--escala-principal, 1.5 en la página local): ver PLAN_MARCADOR_HTML_LOCAL.md
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --ml-acento: var(--color-secundario, #1E5EBA);
+    --ml-oscuro: var(--color-terciario, #000103);
+    --ml-oro: #FFD54A;
+    --ml-fuente: 'Bahnschrift', 'Segoe UI', 'Arial Narrow', Arial, sans-serif;
+}
+
+#panel-marcador .marcador-wrapper {
+    font-family: var(--ml-fuente);
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .45));
+}
+
+/* ── Placa: vidrio oscuro con rayas finas y borde del branding ─────────── */
+#panel-marcador .marcador-body {
+    position: relative;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 14px;
+    border: 2px solid color-mix(in srgb, var(--ml-acento), #fff 25%);
+    background:
+        repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 14px),
+        linear-gradient(180deg, color-mix(in srgb, var(--ml-oscuro), var(--ml-acento) 30%) 0%, color-mix(in srgb, var(--ml-oscuro), var(--ml-acento) 10%) 100%);
+    overflow: hidden;
+}
+/* Franja de luz que cruza la placa cada tanto */
+#panel-marcador .marcador-body::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -30%;
+    width: 14%;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .16), transparent);
+    transform: skewX(-22deg);
+    animation: ml-brillo 7s ease-in-out 2s infinite;
+    pointer-events: none;
+}
+@keyframes ml-brillo { 0% { left: -30%; } 30%, 100% { left: 130%; } }
+
+/* ── Nombres: blancos sobre la placa ───────────────────────────────────── */
+#panel-marcador .marcador-equipo {
+    background: transparent;
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: .5px;
+    padding: 6px 14px;
+    clip-path: none;
+    border-radius: 9px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, .45);
+}
+
+/* ── Goles: caja azul como la de los penales ───────────────────────────── */
+#panel-marcador .marcador-score {
+    padding: 0 16px;
+    border-radius: 10px;
+    color: #fff;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ml-acento), #fff 14%), color-mix(in srgb, var(--ml-acento), #000 30%));
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .25);
+    align-self: stretch;
+}
+#panel-marcador .score-separador {
+    margin: 0 6px;
+    opacity: .55;
+}
+
+/* ── Escudos: círculo con aro (a color o negativo, igual) ──────────────── */
+#panel-marcador .marcador-body.con-escudos .marcador-escudo-local,
+#panel-marcador .marcador-body.con-escudos .marcador-escudo-local.a-color {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    padding: 6px;
+    margin: 0;
+    border-radius: 50%;
+    clip-path: none;
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--ml-acento), #fff 30%), color-mix(in srgb, var(--ml-acento), #000 55%));
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .22);
+}
+/* Escudo a color: círculo claro para que no se pierda (p. ej. escudos azules) */
+#panel-marcador .marcador-body.con-escudos .marcador-escudo-local.a-color { background: radial-gradient(circle at 50% 38%, #FFFFFF 0%, #E4ECF5 60%, #B9C7D8 100%); }
+#panel-marcador .marcador-escudo-local img { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+
+/* ── Estado / cronómetro: pestaña chica, que no se coma el protagonismo ── */
+#panel-marcador .marcador-estado {
+    margin-bottom: -2px;
+    padding: 2px 14px 3px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    border-radius: 9px 9px 0 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ml-acento), #fff 16%), var(--ml-acento));
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+}
+#panel-marcador .marcador-estado.por-jugarse,
+#panel-marcador .marcador-estado.entretiempo,
+#panel-marcador .marcador-estado.finalizado {
+    font-size: 13px;
+    letter-spacing: 3px;
+    padding: 3px 14px 4px;
+}
+#panel-marcador .marcador-estado.por-jugarse { background: linear-gradient(180deg, #2FA35A, #13662F); }
+#panel-marcador .marcador-estado.entretiempo { background: linear-gradient(180deg, #F08A2E, #A04A0B); color: #fff; }
+#panel-marcador .marcador-estado.finalizado  { background: linear-gradient(180deg, #E0392F, #8E1410); }
+
+/* ── Festejo del gol (modules/gol-local.js): la zona alterna nombre ↔ balón + ¡GOOOL! ─────────────
+   Ciclo de 1.8 s: 0.9 s el GOOOL, 0.9 s el nombre, con giro vertical. La zona sigue latiendo (festejo-gol.css). */
+/* El nombre queda quieto debajo: la capa del GOOOL lo tapa (tiene fondo) y gira para dejarlo ver. Una sola
+   animación → el nombre y el GOOOL nunca se enciman aunque OBS vaya lento. */
+.ml-gol-capa {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+    font-family: var(--ml-fuente);
+    font-size: 30px;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 2px;
+    color: var(--ml-oro);
+    text-shadow: 0 2px 0 #7A4B00, 0 0 14px rgba(255, 213, 74, .6);
+    border-radius: 9px;
+    background: linear-gradient(180deg, #2A1B00 0%, #120C00 100%);
+    box-shadow: inset 0 0 0 2px rgba(255, 213, 74, .55), inset 0 0 18px rgba(255, 213, 74, .35);
+    transform-origin: 50% 50%;
+    animation: ml-gol-alterna 1.8s ease-in-out infinite;
+}
+.ml-gol-capa span { display: inline-block; animation: ml-gol-texto .9s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ml-gol-balon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5));
+    animation: ml-balon-entra .6s cubic-bezier(.2, .9, .3, 1.2) both, ml-balon-gira .8s linear .6s infinite;
+}
+@keyframes ml-gol-alterna {
+    0%, 46%   { opacity: 1; transform: perspective(400px) rotateX(0); }
+    50%, 96%  { opacity: 0; transform: perspective(400px) rotateX(90deg); }
+    100%      { opacity: 1; transform: perspective(400px) rotateX(0); }
+}
+/* El número que subió: onda con esquinas redondeadas como la caja */
+#panel-marcador .festejo-caja::before { border-radius: 8px; }
+@keyframes ml-gol-texto {
+    from { transform: scale(.3); }
+    to   { transform: scale(1); }
+}
+@keyframes ml-balon-entra {
+    from { transform: translateX(-80px) rotate(-540deg); opacity: 0; }
+    to   { transform: translateX(0) rotate(0); opacity: 1; }
+}
+@keyframes ml-balon-gira { to { transform: rotate(360deg); } }
+.ml-gol-capa.ml-gol-sale { animation: none; opacity: 0; transition: opacity .3s; }
+
+/* ── Gol sin franja: toda la placa festeja (gol-local.js pone .ml-gol-placa mientras dura el festejo) ──
+   Destello inicial (blanco → dorado), el borde late en dorado y pasa un barrido de luz rápido. */
+#panel-marcador .marcador-body.ml-gol-placa {
+    animation: ml-placa-flash .7s ease-out 1, ml-placa-borde 1.1s ease-in-out .7s infinite;
+}
+#panel-marcador .marcador-body.ml-gol-placa::after {
+    width: 24%;
+    background: linear-gradient(90deg, transparent, rgba(255, 213, 74, .45), transparent);
+    animation: ml-brillo 1.6s ease-in-out 0s infinite;
+}
+@keyframes ml-placa-flash {
+    0%   { box-shadow: 0 0 0 0 rgba(255, 255, 255, .9), inset 0 0 40px rgba(255, 255, 255, .6); border-color: #fff; }
+    100% { box-shadow: 0 0 0 10px rgba(255, 213, 74, 0), inset 0 0 0 rgba(255, 255, 255, 0); border-color: var(--ml-oro); }
+}
+@keyframes ml-placa-borde {
+    0%, 100% { border-color: var(--ml-oro); box-shadow: 0 0 10px rgba(255, 213, 74, .35); }
+    50%      { border-color: #FFF1B8; box-shadow: 0 0 22px rgba(255, 213, 74, .7); }
+}
+
+/* ── Tono según el estado (gol-local.js pone las clases en .marcador-wrapper) ─────────────────────────
+   POR JUGARSE: placa algo apagada y goles en caja gris azulada ("en espera").
+   FINALIZADO: goles en caja gris plateada con números oscuros (resultado cerrado), borde gris; el perdedor
+   se apaga un poco (en empate, los dos normales). En juego / entretiempo: azul vivo de siempre. */
+#panel-marcador .ml-por-jugarse .marcador-body {
+    filter: saturate(.65) brightness(.92);
+    border-color: rgba(255, 255, 255, .28);
+}
+#panel-marcador .ml-por-jugarse .marcador-score {
+    background: linear-gradient(180deg, #6B7686, #3A4350);
+    color: rgba(255, 255, 255, .85);
+}
+#panel-marcador .ml-finalizado .marcador-body {
+    border-color: #AEB7C2;
+}
+#panel-marcador .ml-finalizado .marcador-score {
+    background: linear-gradient(180deg, #E3E8EE 0%, #B7C0CB 55%, #8F99A5 100%);
+    color: #1B222B;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+#panel-marcador .ml-finalizado .marcador-score .score-separador { opacity: .45; }
+#panel-marcador .ml-gana-1 #equipo-2,
+#panel-marcador .ml-gana-2 #equipo-1 { opacity: .55; }
+#panel-marcador .ml-gana-1 .marcador-escudo-local.der,
+#panel-marcador .ml-gana-2 .marcador-escudo-local.izq { opacity: .6; filter: grayscale(.5); }

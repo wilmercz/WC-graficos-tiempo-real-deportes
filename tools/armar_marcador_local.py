@@ -1,7 +1,8 @@
 r"""
 Arma las páginas locales para OBS (sin internet), cada una UN solo archivo con todo adentro (CSS + JS):
   - marcador_local.html : marcador de fútbol + animación de gol + tanda de penales (panel-marcador / panel-gol /
-                          panel-penales de la web: durante la tanda, MARCADOR_PENALES, el marcador se esconde)
+                          penales-local.js, diseño propio con escudos: durante la tanda, MARCADOR_PENALES, el marcador se esconde)
+                          + placa de sustitución (cambio-vista.js / cambio-local.js; evento 'arki-cambio' y cambio_local_datos.js)
   - portada_local.html  : portada de fútbol a pantalla completa (panel-portada de la web)
   - marcador_basquet_local.html : marcador de básquet con cuenta regresiva (panel-marcador-basquet de la web)
   - tercios_local.html  : tercios de gol / esquina / tarjetas / jugador (panel-tercios de la web). Sus datos van
@@ -27,20 +28,28 @@ LOGO_PORTADA_LOCAL = 'logo_portada.png'
 PAGINAS = {
     'marcador_local.html': {
         'titulo': 'Marcador local',
-        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css', 'escudos-marcador-local.css', 'panel-penales.css'],
-        # Un poco más grande que en la web (1.45). En OBS se puede cambiar con CSS personalizado.
-        'css_extra': ':root { --escala-principal: 1.7; }',
-        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js', 'escudos-marcador-local.js', 'panel-penales.js'],
-        'html': '<div id="panel-gol"></div>\n    <div id="panel-marcador" class="panel"></div>\n    <div id="panel-penales" class="panel"></div>',
+        'css': ['main.css', 'animations.css', 'panel-marcador.css', 'panel-gol.css', 'festejo-gol.css', 'escudos-marcador-local.css', 'marcador-local-tema.css', 'penales-local.css', 'cambio-local.css'],
+        # Más grande que en la web (1.45): 1.7 → 1.65 → 1.58 → 1.5 (14/12). En OBS se puede cambiar con CSS personalizado.
+        # Tema "placa" del marcador (marcador-local-tema.css): solo la página local.
+        # Penales: diseño propio de la página local (penales-local.*; tamaño --penales-escala en OBS).
+        'css_extra': ':root { --escala-principal: 1.5; }',
+        'js': ['festejo-gol.js', 'fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-marcador.js', 'panel-gol.js', 'escudos-marcador-local.js', 'penales-local.js', 'cambio-vista.js', 'cambio-local.js', 'gol-local.js'],
+        'html': '<div id="panel-gol"></div>\n    <div id="panel-marcador" class="panel"></div>\n    <div id="penales-local"></div>\n    <div id="panel-cambio-local"></div>',
         # MARCADOR_PENALES lo manda VB.NET (FrmControl.PenalesTanda.vb): con la tanda sale el panel de penales
         'inicio': """const db = new FuenteLocal({ MARCADOR_FUTBOL: true });
 const configManager = new ConfigManager(db, '/ARKI_DEPORTES/CONFIGURACION_OVERLAYWEB');
 configManager.initialize();
 new ScaleManager(configManager).initialize();
-new PanelGol(db).initialize();
+// Sin la franja de GOL encima (14/12): el gol se festeja DENTRO del marcador (gol-local.js). Para volver a la franja,
+// quitar el comentario de la línea siguiente y poner 4500 en la espera del festejo (más abajo, FESTEJO_ESPERA).
+// new PanelGol(db).initialize();
 new PanelMarcador(configManager, db).initialize();
 new EscudosMarcadorLocal(db).initialize();
-new PanelPenales(configManager, db).initialize();""",
+new PenalesLocal(db).initialize();
+new GolLocal().initialize();
+// Sustituciones: datos aparte (algo de un momento), evento 'arki-cambio' y cambio_local_datos.js (VB.NET: FrmControl.CambioLocal.vb)
+const dbCambios = new FuenteLocal({}, { evento: 'arki-cambio', archivo: 'cambio_local_datos.js', funcion: '__arkiCambioLocal' });
+new CambioLocal(dbCambios, db).initialize();""",
     },
     'portada_local.html': {
         'titulo': 'Portada local',
@@ -70,7 +79,8 @@ new PanelMarcadorBasquet(configManager, db).initialize();""",
         'titulo': 'Tercios locales',
         # Diseño propio de la página local (tercios-local.*): más grande y con otra animación; la web no cambia
         'css': ['main.css', 'animations.css', 'panel-tercios.css', 'tercios-local.css'],
-        'css_extra': '',
+        # 14/12: el doble de la web se veía demasiado grande → 0.75 → 0.65 (línea principal ~30 px). En OBS: --tercio-escala
+        'css_extra': ':root { --tercio-escala: 0.65; }',
         'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-tercios.js', 'tercios-local.js'],
         'html': '<div id="panel-tercios" class="panel"></div>',
         # Fuente propia: un tercio de hace más de 15 s no se repite al abrir o recargar la página
@@ -145,6 +155,11 @@ def armar(destino):
             assert a in js and b in js
             js = js.replace(a, "const esFutbol = (data.DEPORTE || 'FUTBOL') === 'FUTBOL';\n        const huboGolEquipo1 = esFutbol && currentGol1 > this.lastGol1;", 1)
             js = js.replace(b, 'const huboGolEquipo2 = esFutbol && currentGol2 > this.lastGol2;', 1)
+            # Festejo del gol en la zona: 6 s (la web 4 s) para que el nombre y ¡GOOOL! alternen varias veces (gol-local.js)
+            # FESTEJO_ESPERA: sin franja de GOL el festejo empieza al instante (la web espera 4.5 s a que se vaya la franja)
+            f = "document.getElementById(`goles-${eq}`),\n                    4000), 4500);"
+            assert f in js
+            js = js.replace(f, f.replace('4000), 4500);', '7000), 150);'), 1)
         if logo_local:
             js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)
         html = f"""<!DOCTYPE html>

@@ -47,8 +47,13 @@ export default class FuenteLocal {
         if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
         if (!d || typeof d !== 'object') return;
         const ts = Number(d.ULTIMA_ACTUALIZACION) || 0;
-        if (ts && ts <= this.ultima) return; // repetida o vieja
+        if (ts && ts < this.ultima) return; // vieja
+        // Misma marca de tiempo: VB.NET puede mandar dos fotos en el mismo milisegundo (p. ej. el turno y enseguida
+        // el tiro de la tanda). Solo se descarta si es idéntica; si cambió algo, se aplica.
+        const texto = JSON.stringify(d);
+        if (ts && ts === this.ultima && texto === this.ultimoTexto) return;
         this.ultima = ts || Date.now();
+        this.ultimoTexto = texto;
         this.datos = Object.assign({}, d, this.forzar);
         // Tercio viejo (p. ej. el que quedó en el archivo al abrir la página): llega apagado
         // (los de producción, TERCIO_DURACION_MS = -1, quedan hasta que VB.NET los apague: esos sí se vuelven a ver)

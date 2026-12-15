@@ -1,0 +1,330 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TANDA DE PENALES — diseño propio de marcador_local.html (modules/penales-local.js)
+   Abajo al centro, sin tocar el borde. Tamaño en OBS: :root { --penales-escala: 0.9; }
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --penales-escala: 1;
+    --pl-acento: var(--color-secundario, #1E5EBA);
+    --pl-claro: var(--color-primario, #F0FBFF);
+    --pl-oscuro: var(--color-terciario, #000103);
+    --pl-verde: #2BD66B;
+    --pl-rojo: #FF4646;
+    --pl-oro: #FFD54A;
+    --pl-fuente: 'Bahnschrift', 'Segoe UI', 'Arial Narrow', Arial, sans-serif;
+}
+
+#penales-local {
+    position: absolute;
+    left: 50%;
+    bottom: 34px;
+    transform: translateX(-50%);
+    z-index: 150;
+    pointer-events: none;
+}
+
+.pl-placa {
+    position: relative;
+    zoom: var(--penales-escala);
+    font-family: var(--pl-fuente);
+    color: #fff;
+    filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .5));
+    opacity: 0;
+    transform: translateY(60px) scale(.96);
+    transition: opacity .5s ease, transform .6s cubic-bezier(.2, .9, .25, 1);
+}
+.pl-placa.pl-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+/* ── Cabecera: pestaña centrada con el arco ────────────────────────────── */
+.pl-cabecera {
+    position: relative;
+    margin: 0 auto -2px;
+    width: max-content;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 30px 8px 22px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--pl-acento), #fff 16%), var(--pl-acento));
+    border-radius: 14px 14px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    color: var(--pl-oro);
+    overflow: hidden;
+}
+.pl-cabecera::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -40%;
+    width: 25%;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .4), transparent);
+    transform: skewX(-22deg);
+    animation: pl-brillo 4.5s ease-in-out 1s infinite;
+}
+@keyframes pl-brillo { 0% { left: -40%; } 35%, 100% { left: 130%; } }
+.pl-arco { width: 40px; height: 23px; color: #fff; }
+.pl-arco-balon { animation: pl-arco-balon 2.4s ease-in-out infinite; }
+@keyframes pl-arco-balon {
+    0%, 20%  { transform: translate(0, 10px) scale(.6); opacity: 0; }
+    45%      { transform: translate(-12px, -6px) scale(1); opacity: 1; }
+    70%, 100% { transform: translate(-12px, -6px) scale(1); opacity: 1; }
+}
+.pl-muerte .pl-cabecera {
+    background: linear-gradient(180deg, #E0392F, #8E1410);
+    color: #fff;
+    animation: pl-latido-cab 1.4s ease-in-out infinite;
+}
+@keyframes pl-latido-cab { 50% { filter: brightness(1.25); } }
+.pl-definida .pl-cabecera {
+    background: linear-gradient(180deg, #FFE27A, #C9961A);
+    color: #3A2700;
+}
+.pl-definida .pl-arco { color: #3A2700; }
+
+/* ── Cuerpo ────────────────────────────────────────────────────────────── */
+.pl-filas {
+    position: relative;
+    padding: 10px;
+    border-radius: 18px;
+    background:
+        repeating-linear-gradient(115deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 14px),
+        linear-gradient(180deg, color-mix(in srgb, var(--pl-oscuro), var(--pl-acento) 28%) 0%, color-mix(in srgb, var(--pl-oscuro), var(--pl-acento) 10%) 100%);
+    border: 2px solid color-mix(in srgb, var(--pl-acento), #fff 25%);
+}
+
+.pl-fila {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 70px;
+    padding: 0 14px 0 8px;
+    border-radius: 12px;
+    transition: background .4s ease, box-shadow .4s ease, opacity .4s ease;
+}
+.pl-fila + .pl-fila { margin-top: 8px; }
+.pl-fila.pl-patea {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--pl-acento), transparent 45%), transparent 85%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pl-acento), #fff 35%);
+}
+.pl-fila.pl-ganador {
+    background: linear-gradient(90deg, rgba(255, 213, 74, .38), rgba(255, 213, 74, .05) 85%);
+    box-shadow: inset 0 0 0 2px var(--pl-oro), 0 0 24px rgba(255, 213, 74, .35);
+}
+.pl-fila.pl-perdedor { opacity: .6; }
+
+.pl-escudo {
+    position: relative;
+    flex: 0 0 auto;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--pl-acento), #fff 30%), color-mix(in srgb, var(--pl-acento), #000 55%));
+}
+.pl-escudo.pl-escudo-color { background: radial-gradient(circle at 50% 38%, #FFFFFF 0%, #E4ECF5 60%, #B9C7D8 100%); }
+.pl-escudo img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.pl-escudo b { font-size: 28px; }
+.pl-aro {
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+}
+.pl-patea .pl-aro { border-top-color: #fff; border-right-color: rgba(255, 255, 255, .35); animation: pl-girar 1.6s linear infinite; }
+.pl-ganador .pl-aro { border-color: var(--pl-oro); box-shadow: 0 0 14px var(--pl-oro); }
+@keyframes pl-girar { to { transform: rotate(360deg); } }
+
+.pl-nombre {
+    flex: 0 0 auto;
+    width: 230px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1;
+}
+.pl-chip {
+    display: block;
+    margin-top: 4px;
+    font-style: normal;
+    font-size: 14px;
+    letter-spacing: 4px;
+    color: var(--pl-oro);
+}
+
+.pl-goles {
+    flex: 0 0 auto;
+    width: 62px;
+    height: 58px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 44px;
+    font-weight: 700;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--pl-acento), #fff 12%), color-mix(in srgb, var(--pl-acento), #000 30%));
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25);
+}
+.pl-ganador .pl-goles { background: linear-gradient(180deg, #FFE27A, #C9961A); color: #3A2700; }
+.pl-goles.pl-salto { animation: pl-salto .6s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes pl-salto {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.35); box-shadow: 0 0 26px var(--pl-verde); }
+    100% { transform: scale(1); }
+}
+
+/* ── Tiros ─────────────────────────────────────────────────────────────── */
+.pl-tiros {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-left: 6px;
+}
+.pl-tiro {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+.pl-tiro svg { width: 100%; height: 100%; }
+.pl-tiro.pl-corte { margin-left: 14px; }
+.pl-tiro.pl-corte::before {   /* separador entre los 5 y la muerte súbita */
+    content: '';
+    position: absolute;
+    left: -13px;
+    top: 4px;
+    bottom: 4px;
+    width: 2px;
+    background: rgba(255, 255, 255, .3);
+}
+
+.pl-pendiente {
+    border: 2px dashed rgba(255, 255, 255, .3);
+}
+.pl-pendiente i {
+    font-style: normal;
+    font-size: 15px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, .35);
+}
+.pl-definida .pl-pendiente { opacity: .35; }
+
+/* El próximo tiro del que patea: anillo que late */
+.pl-proximo {
+    border: 2px solid #fff;
+    animation: pl-proximo 1.1s ease-in-out infinite;
+}
+.pl-proximo i { color: #fff; }
+@keyframes pl-proximo {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .55); }
+    50%      { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
+}
+
+.pl-gol {
+    background: radial-gradient(circle at 50% 45%, #3BE27B, #0E7A3A);
+    box-shadow: 0 0 12px rgba(43, 214, 107, .55);
+    padding: 4px;
+}
+.pl-gol svg { border-radius: 50%; }
+.pl-fallo {
+    background: radial-gradient(circle at 50% 45%, #FF6A6A, #A01515);
+    box-shadow: 0 0 10px rgba(255, 70, 70, .45);
+}
+
+/* Tiro recién pateado */
+.pl-gol.pl-nuevo { animation: pl-gol-entra .7s cubic-bezier(.3, 1.7, .5, 1); }
+.pl-gol.pl-nuevo svg { animation: pl-balon-gira .8s ease-out; }
+.pl-gol.pl-nuevo::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 3px solid var(--pl-verde);
+    animation: pl-onda 1s ease-out 2;
+}
+@keyframes pl-gol-entra {
+    0%   { transform: scale(0) rotate(-90deg); }
+    100% { transform: scale(1) rotate(0); }
+}
+@keyframes pl-balon-gira { from { transform: rotate(-360deg); } to { transform: rotate(0); } }
+@keyframes pl-onda {
+    from { transform: scale(1); opacity: 1; }
+    to   { transform: scale(2.1); opacity: 0; }
+}
+.pl-fallo.pl-nuevo { animation: pl-fallo-entra .35s ease-out, pl-temblor .5s ease-in-out .35s; }
+@keyframes pl-fallo-entra {
+    from { transform: scale(2.2) rotate(90deg); filter: brightness(1.8); }
+    to   { transform: scale(1) rotate(0); filter: brightness(1); }
+}
+@keyframes pl-temblor {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px) rotate(-8deg); }
+    40% { transform: translateX(6px) rotate(8deg); }
+    60% { transform: translateX(-4px) rotate(-5deg); }
+    80% { transform: translateX(3px); }
+}
+
+.pl-mas {
+    font-size: 16px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, .6);
+}
+
+/* Etiqueta PATEA a la derecha del que tiene el turno */
+.pl-turno {
+    flex: 0 0 auto;
+    width: 84px;
+    display: flex;
+    justify-content: flex-end;
+}
+.pl-turno span {
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--pl-acento);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    animation: pl-patea 1.1s ease-in-out infinite;
+}
+@keyframes pl-patea { 50% { transform: translateX(-4px); } }
+
+/* ── Cartel ¡GOL! / ¡FALLÓ! sobre la placa ─────────────────────────────── */
+.pl-cartel {
+    position: absolute;
+    right: 40px;
+    bottom: 100%;
+    margin-bottom: 14px;
+    padding: 6px 26px;
+    border-radius: 12px;
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    font-style: italic;
+    opacity: 0;
+    pointer-events: none;
+}
+.pl-cartel-gol   { background: linear-gradient(180deg, #3BE27B, #0E7A3A); text-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+.pl-cartel-fallo { background: linear-gradient(180deg, #FF6A6A, #A01515); text-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+.pl-cartel-ver { animation: pl-cartel 2.2s cubic-bezier(.3, 1.5, .5, 1) forwards; }
+@keyframes pl-cartel {
+    0%   { opacity: 0; transform: translateY(30px) scale(.5) rotate(-6deg); }
+    18%  { opacity: 1; transform: translateY(0) scale(1.12) rotate(-3deg); }
+    28%  { transform: translateY(0) scale(1) rotate(-3deg); }
+    82%  { opacity: 1; transform: translateY(0) scale(1) rotate(-3deg); }
+    100% { opacity: 0; transform: translateY(-20px) scale(.9) rotate(-3deg); }
+}

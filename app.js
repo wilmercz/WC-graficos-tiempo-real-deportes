@@ -14,7 +14,7 @@ import PanelController from './modules/panel-controller.js';
 import PanelLogos from './modules/panel-logos.js';
 import PanelMarcador from './modules/panel-marcador.js';
 import PanelMarcadorBasquet from './modules/panel-marcador-basquet.js';
-import PanelPenales from './modules/panel-penales.js';
+import PenalesLocal from './modules/penales-local.js'; // tanda con escudos (mismo diseño que marcador_local.html)
 import PanelGol from './modules/panel-gol.js'; // <-- IMPORTANTE: Importar el nuevo panel
 import PanelTercios from './modules/panel-tercios.js';
 import PanelCambio from './modules/panel-cambio.js';
@@ -109,7 +109,7 @@ try {
 
     // Penales
     try {
-        panelPenales = new PanelPenales(configManager, db);
+        panelPenales = new PenalesLocal(db);
         panelPenales.initialize();
     } catch (error) {
         console.error("⛔ Error fatal iniciando PanelPenales:", error);

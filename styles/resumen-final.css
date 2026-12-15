@@ -432,5 +432,7 @@
 /* Mientras el resumen está en pantalla (misma página), los demás paneles se esconden */
 body.rl-en-pantalla #panel-marcador,
 body.rl-en-pantalla #panel-penales,
+body.rl-en-pantalla #penales-local,
+body.rl-en-pantalla #panel-cambio-local,
 body.rl-en-pantalla #panel-tercios,
 body.rl-en-pantalla #panel-logos { opacity: 0 !important; transition: opacity .4s; }
