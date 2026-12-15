@@ -1,11 +1,11 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    TERCIOS LOCALES - diseño de tercios_local.html (lo dibuja modules/tercios-local.js)
-   Va después de panel-tercios.css y solo en la página local: la web no cambia.
-   Tamaño base = el doble del tercio de la web. En OBS: :root { --tercio-escala: 0.8; }
+   Va después de panel-tercios.css, en la página local y (desde el 14/12, aprobado) en la web overlay.
+   Tamaño base = el doble del tercio viejo de la web; 0.65 es el aprobado. En OBS: :root { --tercio-escala: 0.8; }
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-    --tercio-escala: 1;
+    --tercio-escala: 0.65;
     --tl-azul-oscuro: #0a1d3f;
     --tl-azul: #193b77;
     --tl-azul-claro: #1e5eba;

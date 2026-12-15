@@ -80,7 +80,7 @@ new PanelMarcadorBasquet(configManager, db).initialize();""",
         # Diseño propio de la página local (tercios-local.*): más grande y con otra animación; la web no cambia
         'css': ['main.css', 'animations.css', 'panel-tercios.css', 'tercios-local.css'],
         # 14/12: el doble de la web se veía demasiado grande → 0.75 → 0.65 (línea principal ~30 px). En OBS: --tercio-escala
-        'css_extra': ':root { --tercio-escala: 0.65; }',
+        'css_extra': '',  # --tercio-escala 0.65 ya es el valor de tercios-local.css (igual en la web)
         'js': ['fuente-local.js', 'config-manager.js', 'scale-manager.js', 'panel-tercios.js', 'tercios-local.js'],
         'html': '<div id="panel-tercios" class="panel"></div>',
         # Fuente propia: un tercio de hace más de 15 s no se repite al abrir o recargar la página
@@ -158,7 +158,7 @@ def armar(destino):
             # FESTEJO_ESPERA: 7 s al instante ya viene en panel-marcador.js (igual en la web desde el 14/12)
             assert "7000), 150);" in js
         if logo_local:
-            js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)
+            js = js.replace(LOGO_PORTADA_URL, LOGO_PORTADA_LOCAL)  # también el logo de los tercios (TL_LOGO)
         html = f"""<!DOCTYPE html>
 <html lang="es">
 <head>

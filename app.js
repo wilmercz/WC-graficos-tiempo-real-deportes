@@ -19,6 +19,7 @@ import PanelGol from './modules/panel-gol.js'; // franja de GOL: apagada desde e
 import EscudosMarcadorLocal from './modules/escudos-marcador-local.js';
 import GolLocal from './modules/gol-local.js';
 import PanelTercios from './modules/panel-tercios.js';
+import './modules/tercios-local.js'; // diseño de tercios aprobado 14/12 (cambia cómo PanelTercios dibuja)
 import PanelCambio from './modules/panel-cambio.js';
 import PanelPublicidad from './modules/panel-publicidad.js';
 import PanelPortada from './modules/panel-portada.js';

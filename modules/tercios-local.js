@@ -11,7 +11,11 @@
  * logo en los de producción) → palabras que suben una por una → la 2ª línea baja desde detrás del cuerpo →
  * brillo que cruza cada pocos segundos. Salida al revés. "¡GOOOOL!", el minuto y el marcador van resaltados.
  * Tamaño: en OBS, CSS personalizado → :root { --tercio-escala: 0.8; } (1 = el doble del tercio de la web).
+ * 14/12 (aprobado): también en la web overlay (app.js lo importa); en la página local se quita el import al armarla.
  */
+import PanelTercios from './panel-tercios.js';
+
+const TL_LOGO = 'https://res.cloudinary.com/dm5jp6bbj/image/upload/v1773680088/LOGO_ARKI_MEDES_BLANCO_m2otas.png'; // local: logo_portada.png
 
 const TL_EMOJI = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍|\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier})*)\s*/u;
 const TL_SALIDA_MS = 950;
@@ -37,7 +41,7 @@ function tlPalabras(texto) {
 }
 
 function tlInsignia(emoji) {
-    if (!emoji) return '<img class="tl-logo" src="logo_portada.png" alt="" onerror="this.remove()">';
+    if (!emoji) return '<img class="tl-logo" src="${TL_LOGO}" alt="" onerror="this.remove()">';
     if (emoji.startsWith('🟨')) return '<span class="tl-tarjeta tl-tarjeta-amarilla"></span>';
     if (emoji.startsWith('🟥')) return '<span class="tl-tarjeta tl-tarjeta-roja"></span>';
     if (emoji.startsWith('⚽')) return '<span class="tl-emoji tl-balon">⚽</span>';
@@ -82,7 +86,15 @@ function tlComparativa(st) {
     </span>`;
 }
 
-PanelTercios.prototype.showAction = function (text) {
+PanelTercios.prototype.showAction = function (text, audioUrl) {
+    // Sonido FX de la web (ACCION_AUDIO_URL), como panel-tercios.js
+    if (audioUrl) {
+        try {
+            const audio = new Audio(audioUrl);
+            audio.volume = 0.7;
+            audio.play().catch(e => console.warn('⚠️ Tercio: no se pudo reproducir el audio', e.message));
+        } catch (e) { console.error('❌ Tercio: audio', e); }
+    }
     if (!this.tl) this.renderBase();
     const [crudo = '', linea2 = ''] = String(text || '').split('|').map(s => s.trim());
     const m = crudo.match(TL_EMOJI);
