@@ -13,8 +13,10 @@
  * - Otro cambio del MISMO equipo con la placa al aire se suma a ella (doble / triple cambio).
  *   Uno del otro equipo espera en cola.
  * - OCULTAR_TS (botones de apagar lowerthirds de VB.NET) la esconde y vacía la cola.
- * - El escudo sale del marcador (MARCADOR_ESCUDO1/2, la misma foto que manda VB.NET).
+ * - El escudo sale del marcador (MARCADOR_ESCUDO1/2, la misma foto que manda VB.NET; en la web, los de la nube).
+ * Web (14/12, aprobado): app.js le pasa CAMBIOS_AIRE de Firebase con fuenteCambiosWeb() (modules/cambio-web.js).
  */
+import CambioVista from './cambio-vista.js';
 
 const CL_RUTA = '/ARKI_DEPORTES/PARTIDOACTUAL';
 const CL_VIGENCIA_MS = 20000;
@@ -100,10 +102,14 @@ export default class CambioLocal {
         const item = this.cola.shift();
         if (!item) return;
         const m = this.marcador;
-        const escudo = m.MOSTRAR_ESCUDOS_MARCADOR === false ? ''
-            : (item.equipo === 2 ? (m.MARCADOR_ESCUDO2 || m.ESCUDO2_URL) : (m.MARCADOR_ESCUDO1 || m.ESCUDO1_URL)) || '';
+        const n = item.equipo === 2 ? 2 : 1;
+        const apagados = m.MOSTRAR_ESCUDOS_MARCADOR === false ||
+            (m.MOSTRAR_ESCUDOS_MARCADOR === undefined && (m.MOSTRAR_ESCUDOS === false || m.MOSTRAR_ESCUDOS === 'false'));
+        const local = m[`MARCADOR_ESCUDO${n}`];
+        const escudo = apagados ? '' : (local || m[`ESCUDO${n}_COLOR_URL`] || m[`ESCUDO${n}_URL`] || '');
         item.escudo = escudo;
-        item.escudoColor = !!escudo && (item.equipo === 2 ? m.MARCADOR_ESCUDO2_COLOR : m.MARCADOR_ESCUDO1_COLOR) === true && !!(item.equipo === 2 ? m.MARCADOR_ESCUDO2 : m.MARCADOR_ESCUDO1);
+        // Local: lo dice VB.NET; web: los de la nube van en el círculo claro (como el marcador)
+        item.escudoColor = !!escudo && (local ? m[`MARCADOR_ESCUDO${n}_COLOR`] === true : true);
         this.vista.mostrar(item, this.duracion + (item.cambios.length - 1) * CL_EXTRA_MS);
     }
 }

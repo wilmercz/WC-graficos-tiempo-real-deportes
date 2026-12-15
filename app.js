@@ -20,7 +20,9 @@ import EscudosMarcadorLocal from './modules/escudos-marcador-local.js';
 import GolLocal from './modules/gol-local.js';
 import PanelTercios from './modules/panel-tercios.js';
 import './modules/tercios-local.js'; // diseño de tercios aprobado 14/12 (cambia cómo PanelTercios dibuja)
-import PanelCambio from './modules/panel-cambio.js';
+import PanelCambio from './modules/panel-cambio.js'; // placa vieja: apagada desde el 14/12
+import CambioLocal from './modules/cambio-local.js';
+import { fuenteCambiosWeb } from './modules/cambio-web.js';
 import PanelPublicidad from './modules/panel-publicidad.js';
 import PanelPortada from './modules/panel-portada.js';
 import PanelTactica from './modules/panel-tactica.js';
@@ -131,8 +133,9 @@ try {
 
     // Sustitución (entra / sale) para el televidente
     try {
-        const panelCambio = new PanelCambio(db);
-        panelCambio.initialize();
+        // 14/12 (aprobado): la misma placa animada de OBS (doble/triple cambio en una sola placa)
+        // new PanelCambio(db).initialize();
+        new CambioLocal(fuenteCambiosWeb(db), db).initialize();
     } catch (error) {
         console.error("⛔ Error iniciando PanelCambio:", error);
     }
