@@ -18,7 +18,7 @@
 
 const RUTA_PARTIDO = '/ARKI_DEPORTES/PARTIDOACTUAL';
 const ARCHIVO_DATOS = 'marcador_local_datos.js'; // junto a la página (VB.NET lo escribe ahí)
-const LECTURA_MS = 2000;
+const LECTURA_MS = 700; // 14/12: 2000 → 700 (sin websocket el tercio se sentía retrasado)
 
 export default class FuenteLocal {
     /**
