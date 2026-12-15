@@ -236,3 +236,54 @@
 @keyframes tlSubBaja { from { transform: translateY(-105%); } to { transform: translateY(0); } }
 @keyframes tlSubSube { from { transform: translateY(0); } to { transform: translateY(-105%); } }
 @keyframes tlSubTexto { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: translateX(0); } }
+
+/* ── Comparativa de esquinas / tarjetas (TERCIO_STAT, 14/12): EQUIPO 1 [3] ▬▬▬▬ [1] EQUIPO 2 │ 4 EN EL PARTIDO ── */
+.tl-sub > .tl-stat { display: inline-flex; align-items: center; gap: 14px; }
+.tl-st-eq { font-size: 0.8em; opacity: 0.6; }
+.tl-st-eq.lado { opacity: 1; font-weight: 800; }
+.tl-st-n {
+    min-width: 50px;
+    padding: 0 10px;
+    border-radius: 8px;
+    text-align: center;
+    font-weight: 800;
+    color: #fff;
+    background: var(--tl-azul);
+}
+.tl-st-n.lado {
+    color: var(--tl-azul-oscuro);
+    background: var(--tl-naranja);
+    box-shadow: 0 0 0 3px rgba(255, 169, 61, 0.35);
+    animation: tlStatPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.6s both;
+}
+.tl-amarilla .tl-st-n.lado { background: #ffd400; box-shadow: 0 0 0 3px rgba(255, 212, 0, 0.35); }
+.tl-roja .tl-st-n.lado { background: #e10600; color: #fff; box-shadow: 0 0 0 3px rgba(225, 6, 0, 0.3); }
+.tl-st-barra {
+    display: flex;
+    width: 150px;
+    height: 12px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #cfd9ea;
+}
+.tl-st-barra i {
+    display: block;
+    height: 100%;
+    background: var(--tl-azul);
+    transform-origin: left;
+    animation: tlStatBarra 0.8s ease-out 1.35s both;
+}
+.tl-st-barra i + i { transform-origin: right; }
+.tl-st-barra i.lado { background: var(--tl-naranja); }
+.tl-amarilla .tl-st-barra i.lado { background: #ffc400; }
+.tl-roja .tl-st-barra i.lado { background: #e10600; }
+.tl-st-total {
+    margin-left: 6px;
+    padding-left: 16px;
+    border-left: 2px solid rgba(10, 29, 63, 0.2);
+    font-size: 0.62em;
+    opacity: 0.85;
+}
+.tl-st-total b { font-size: 1.35em; }
+@keyframes tlStatPop { 0% { transform: scale(0.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes tlStatBarra { from { transform: scaleX(0); } to { transform: scaleX(1); } }

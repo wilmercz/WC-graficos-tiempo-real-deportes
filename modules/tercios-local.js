@@ -55,7 +55,32 @@ function tlTipo(emoji) {
 PanelTercios.prototype.renderBase = function () {
     this.container.innerHTML = '<div class="tl-tercio"></div>';
     this.tl = this.container.firstElementChild;
+    // TERCIO_STAT (VB.NET, 14/12): comparativa de los dos equipos para esquinas y tarjetas. Este oyente se registra
+    // antes que el de panel-tercios.js (renderBase va primero en initialize), así llega antes que showAction.
+    if (!this.tlOyente) {
+        this.tlOyente = true;
+        this.partidoRef.on('value', s => { this.tlStat = (s.val() || {}).TERCIO_STAT || null; });
+    }
 };
+
+const TL_STAT_NOMBRE = { ESQUINA: ['ESQUINA', 'ESQUINAS'], AMARILLA: ['AMARILLA', 'AMARILLAS'], ROJA: ['ROJA', 'ROJAS'] };
+
+/** Franja de la línea 2: EQUIPO 1 [n1] ▬▬▬▬ [n2] EQUIPO 2 │ n EN EL PARTIDO. Resalta al equipo de la jugada. */
+function tlComparativa(st) {
+    const n1 = Number(st.N1) || 0, n2 = Number(st.N2) || 0, lado = Number(st.LADO) || 1;
+    const [uno, varios] = TL_STAT_NOMBRE[st.TIPO] || ['', ''];
+    const total = n1 + n2;
+    const l = (eq) => eq === lado ? ' lado' : '';
+    const ancho = (n) => Math.max(n, 0.0001);
+    return `<span class="tl-stat">
+        <span class="tl-st-eq${l(1)}">${tlEscapar(st.EQ1 || '')}</span>
+        <span class="tl-st-n${l(1)}">${n1}</span>
+        <span class="tl-st-barra"><i class="${l(1)}" style="flex:${ancho(n1)}"></i><i class="${l(2)}" style="flex:${ancho(n2)}"></i></span>
+        <span class="tl-st-n${l(2)}">${n2}</span>
+        <span class="tl-st-eq${l(2)}">${tlEscapar(st.EQ2 || '')}</span>
+        <span class="tl-st-total"><b>${total}</b> ${total === 1 ? uno : varios} EN EL PARTIDO</span>
+    </span>`;
+}
 
 PanelTercios.prototype.showAction = function (text) {
     if (!this.tl) this.renderBase();
@@ -75,7 +100,7 @@ PanelTercios.prototype.showAction = function (text) {
                 <div class="tl-brillo"></div>
             </div>
         </div>
-        ${linea2 ? `<div class="tl-sub-mascara"><div class="tl-sub"><span>${tlEscapar(linea2)}</span></div></div>` : ''}`;
+        ${linea2 ? `<div class="tl-sub-mascara"><div class="tl-sub">${this.tlStat && this.tlStat.TIPO ? tlComparativa(this.tlStat) : `<span>${tlEscapar(linea2)}</span>`}</div></div>` : ''}`;
     void this.tl.offsetWidth; // reinicia las animaciones
     this.tl.classList.add('tl-entra');
     this.container.classList.add('visible');
