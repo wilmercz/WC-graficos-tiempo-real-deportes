@@ -59,7 +59,7 @@ function tlTipo(emoji) {
 PanelTercios.prototype.renderBase = function () {
     this.container.innerHTML = '<div class="tl-tercio"></div>';
     this.tl = this.container.firstElementChild;
-    // TERCIO_STAT (VB.NET, 14/12): comparativa de los dos equipos para esquinas y tarjetas. Este oyente se registra
+    // TERCIO_STAT (VB.NET y Arki Live, 14/12; con TEXTO solo vale para ese tercio): comparativa de los dos equipos para esquinas y tarjetas. Este oyente se registra
     // antes que el de panel-tercios.js (renderBase va primero en initialize), así llega antes que showAction.
     if (!this.tlOyente) {
         this.tlOyente = true;
@@ -112,7 +112,7 @@ PanelTercios.prototype.showAction = function (text, audioUrl) {
                 <div class="tl-brillo"></div>
             </div>
         </div>
-        ${linea2 ? `<div class="tl-sub-mascara"><div class="tl-sub">${this.tlStat && this.tlStat.TIPO ? tlComparativa(this.tlStat) : `<span>${tlEscapar(linea2)}</span>`}</div></div>` : ''}`;
+        ${linea2 ? `<div class="tl-sub-mascara"><div class="tl-sub">${this.tlStat && this.tlStat.TIPO && (!this.tlStat.TEXTO || this.tlStat.TEXTO === String(text || '')) ? tlComparativa(this.tlStat) : `<span>${tlEscapar(linea2)}</span>`}</div></div>` : ''}`;
     void this.tl.offsetWidth; // reinicia las animaciones
     this.tl.classList.add('tl-entra');
     this.container.classList.add('visible');
